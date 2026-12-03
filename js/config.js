@@ -8,7 +8,7 @@
 
 /** Published CSV of the team's tracker sheet. */
 export const CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vR26NJiJz14xBD0dY69D_RnA9F-JNtxqRDnQfUEKfnJVZtpPZHGfNH5Xj3mKIlz-s7lATp3gEk_WYDo/pub?gid=1769957223&single=true&output=csv';
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vTLlrInCG60oxH081OEj54HpMzXoMFo9OxtCqYR3V0ggfJvnNoUAVxO2_LTTvqwUamJu50HsWBPVtQg/pub?gid=1769957223&single=true&output=csv';
 
 /**
  * Second tab of the same workbook: a weekly follower count per account.
@@ -20,7 +20,7 @@ export const CSV_URL =
  * followers. followers.js drops them.
  */
 export const FOLLOWERS_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vR26NJiJz14xBD0dY69D_RnA9F-JNtxqRDnQfUEKfnJVZtpPZHGfNH5Xj3mKIlz-s7lATp3gEk_WYDo/pub?gid=398055717&single=true&output=csv';
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vTLlrInCG60oxH081OEj54HpMzXoMFo9OxtCqYR3V0ggfJvnNoUAVxO2_LTTvqwUamJu50HsWBPVtQg/pub?gid=398055717&single=true&output=csv';
 
 /**
  * The editable sheet behind that CSV. The page is read-only by design, so the
