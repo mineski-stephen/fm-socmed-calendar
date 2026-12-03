@@ -389,9 +389,10 @@ export function renderStatus() {
   const err = state.error;
   pane.innerHTML = `<div class="statepanel statepanel--error">
       <h2>The tracker could not be loaded</h2>
-      <p>${escapeHtml(err?.message || 'Something went wrong while fetching the sheet.')}</p>
-      <p>The page reads the team's Google Sheet live, so it needs the sheet to still be
-         published to the web and reachable from this browser.</p>
+      <p>${escapeHtml(err?.message || 'Something went wrong while reading the data.')}</p>
+      <p>This is an archive: the page reads a saved copy of the tracker from
+         <code>data/tracker.csv</code> in its own folder. Check that file is still there,
+         and that the page is being served over http rather than opened from disk.</p>
       <div class="statepanel__actions">
         <button class="btn btn--primary" data-act="refresh">Try again</button>
         <a class="btn" href="${CSV_URL}" target="_blank" rel="noopener noreferrer">

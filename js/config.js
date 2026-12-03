@@ -6,9 +6,24 @@
    branching on a raw sheet string.
    ========================================================================== */
 
-/** Published CSV of the team's tracker sheet. */
-export const CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vTLlrInCG60oxH081OEj54HpMzXoMFo9OxtCqYR3V0ggfJvnNoUAVxO2_LTTvqwUamJu50HsWBPVtQg/pub?gid=1769957223&single=true&output=csv';
+/*
+ * ARCHIVE. The tracker is no longer in use, so the page reads a frozen copy
+ * of the sheet from data/ in this folder rather than the live Google Sheet.
+ * Nothing on the page depends on Google any more except the post images,
+ * which still load from Drive (see DRIVE_IMG) and fall back to the drawn
+ * placeholders if Drive is unreachable.
+ *
+ * The snapshots were taken from this published workbook, kept here so they
+ * can be re-taken if the sheet ever changes:
+ *
+ *   https://docs.google.com/spreadsheets/d/e/2PACX-1vTLlrInCG60oxH081OEj54HpMzXoMFo9OxtCqYR3V0ggfJvnNoUAVxO2_LTTvqwUamJu50HsWBPVtQg/pub?gid=1769957223&single=true&output=csv
+ *   https://docs.google.com/spreadsheets/d/e/2PACX-1vTLlrInCG60oxH081OEj54HpMzXoMFo9OxtCqYR3V0ggfJvnNoUAVxO2_LTTvqwUamJu50HsWBPVtQg/pub?gid=398055717&single=true&output=csv
+ *
+ * To point the page back at a live sheet, put those URLs back below.
+ */
+
+/** The tracker: one row per post. */
+export const CSV_URL = 'data/tracker.csv';
 
 /**
  * Second tab of the same workbook: a weekly follower count per account.
@@ -19,8 +34,14 @@ export const CSV_URL =
  * nobody has collected yet, not a week where everybody lost all their
  * followers. followers.js drops them.
  */
-export const FOLLOWERS_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vTLlrInCG60oxH081OEj54HpMzXoMFo9OxtCqYR3V0ggfJvnNoUAVxO2_LTTvqwUamJu50HsWBPVtQg/pub?gid=398055717&single=true&output=csv';
+export const FOLLOWERS_CSV_URL = 'data/followers.csv';
+
+/**
+ * A URL with a cache-busting parameter added. Joins with `?` or `&` as the
+ * URL needs - a local file path has no query string, and tacking `&_=` onto
+ * `data/tracker.csv` would ask the server for a file that does not exist.
+ */
+export const bustUrl = (url) => `${url}${url.includes('?') ? '&' : '?'}_=${Date.now()}`;
 
 /**
  * The editable sheet behind that CSV. The page is read-only by design, so the

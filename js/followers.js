@@ -37,7 +37,7 @@
    the same brand's reach on the same platform.
    ========================================================================== */
 
-import { FOLLOWERS_CSV_URL, PLATFORM_ORDER, MONTH_ABBR } from './config.js';
+import { FOLLOWERS_CSV_URL, bustUrl, PLATFORM_ORDER, MONTH_ABBR } from './config.js';
 import { parseCSV } from './csv.js';
 import { parseAnyDate, dateKeyOf, fmtShortDate } from './dates.js';
 import { normKey } from './utils.js';
@@ -204,7 +204,7 @@ const empty = () => ({ weeks: [], accounts: [], brands: new Map() });
  * as "not collected yet".
  */
 export async function loadFollowers({ bust = false } = {}) {
-  const src = bust ? `${FOLLOWERS_CSV_URL}&_=${Date.now()}` : FOLLOWERS_CSV_URL;
+  const src = bust ? bustUrl(FOLLOWERS_CSV_URL) : FOLLOWERS_CSV_URL;
   try {
     const res = await fetch(src, { cache: 'no-store', credentials: 'omit' });
     if (!res.ok) return empty();

@@ -223,7 +223,7 @@ async function pool(items, worker, n = CONCURRENCY, onTick) {
 async function loadRows() {
   const { CSV_URL } = await import('./js/config.js');
   const { parseCSV } = await import('./js/csv.js');
-  const res = await fetch(`${CSV_URL}&_=${Date.now()}`, { cache: 'no-store' });
+  const res = await fetch(`${CSV_URL}${CSV_URL.includes('?') ? '&' : '?'}_=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`sheet returned ${res.status}`);
   const rows = parseCSV(await res.text());
   const head = rows[0].map((h) => h.trim().toLowerCase());

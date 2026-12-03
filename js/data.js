@@ -6,7 +6,7 @@
    ========================================================================== */
 
 import {
-  CSV_URL, REQUIRED_COLUMNS, DRIVE_IMG, MAX_DRIVE_IMAGES,
+  CSV_URL, bustUrl, REQUIRED_COLUMNS, DRIVE_IMG, MAX_DRIVE_IMAGES,
   BRAND_META, BRAND_FALLBACK, BRAND_ALIASES,
   PLATFORM_META, PLATFORM_FALLBACK, PLATFORM_ALIASES,
   TYPE_META, TYPE_FALLBACK, TYPE_ALIASES, EXT_HINTS,
@@ -25,27 +25,27 @@ export class DataError extends Error {
 }
 
 /**
- * Fetch the published CSV and return normalised posts plus a fingerprint of
+ * Fetch the tracker CSV and return normalised posts plus a fingerprint of
  * the raw body, so a caller can tell "nothing changed" from "changed" without
  * diffing the records.
  * `bust` appends a cache-busting param: `cache: 'no-store'` only defeats the
  * BROWSER cache, while Google's edge keeps serving a cached copy for minutes.
  */
 export async function loadPosts({ bust = false } = {}) {
-  const url = bust ? `${CSV_URL}&_=${Date.now()}` : CSV_URL;
+  const url = bust ? bustUrl(CSV_URL) : CSV_URL;
 
   let res;
   try {
     res = await fetch(url, { cache: 'no-store', credentials: 'omit' });
   } catch (err) {
     throw new DataError(
-      'Could not reach the Google Sheet. Check your network connection, then try again.',
+      `Could not read ${CSV_URL}. The page has to be served over http to read it.`,
       'network');
   }
   if (!res.ok) {
     throw new DataError(
-      `The sheet responded with HTTP ${res.status}. It may have been unpublished or its ` +
-      'link regenerated.', 'http');
+      `${CSV_URL} answered HTTP ${res.status}. The file may have been moved or renamed.`,
+      'http');
   }
 
   const text = await res.text();
@@ -53,8 +53,7 @@ export async function loadPosts({ bust = false } = {}) {
 
   if (!rows.length || rows[0].length < 2) {
     throw new DataError(
-      'The response did not look like CSV. The sheet is probably no longer published ' +
-      'to the web.', 'shape');
+      `${CSV_URL} did not look like CSV. It may have been overwritten.`, 'shape');
   }
 
   const columns = resolveColumns(rows[0]);

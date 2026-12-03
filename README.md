@@ -1,7 +1,12 @@
 # FUNalo MAX — Social Media Calendar
 
-A statically-hosted page that reads the team's posting tracker straight from its published
-Google Sheet and turns it into three views:
+> **Archive.** The tracker is no longer in use. This page now reads a frozen copy of the sheet
+> from `data/` in this folder instead of the live Google Sheet, so it shows the same thing
+> forever and keeps working if the sheet is moved, unpublished or deleted. See
+> [The data](#the-data).
+
+A statically-hosted page that reads the team's posting tracker and turns it into three
+views:
 
 - **Calendar** — a month grid showing, for each day, a chip per platform with a post count,
   grouped by brand.
@@ -10,8 +15,9 @@ Google Sheet and turns it into three views:
 - **Stats** — KPI cards and charts covering brand, platform, format, status, pacing and how
   much of the tracker is still unfilled.
 
-Nothing is ever written back. The Google Sheet stays the single source of truth; this page is
-a read-only lens over it.
+Nothing is ever written back. While the tracker was in use the Google Sheet was the single
+source of truth and this page a read-only lens over it; as an archive, the files in `data/`
+are.
 
 ---
 
@@ -68,16 +74,32 @@ The page detects this and shows an explanation with the fix rather than a blank 
 
 ## The data
 
-Source: the **published CSV** of the tracker sheet
-(`File -> Share -> Publish to web -> Comma-separated values`).
+**Source: two CSV files in `data/`**, snapshots of the workbook's two tabs taken when the
+tracker was retired:
 
-The URL lives in one place, `js/config.js`:
+| File | Tab | Contents |
+|---|---|---|
+| `data/tracker.csv` | the posting tracker | 111 posts, Sep 7 – Oct 17 2026 (plus 11 blank rows, which are skipped) |
+| `data/followers.csv` | the weekly follower count | readings for Sep 21, Sep 28 and Oct 6 2026 |
+
+Both are exactly what Google's published CSV export returned, byte for byte, so the page
+parses them the same way it parsed the live sheet. The paths live in `js/config.js`:
 
 ```js
-export const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/.../pub?gid=...&output=csv';
+export const CSV_URL = 'data/tracker.csv';
+export const FOLLOWERS_CSV_URL = 'data/followers.csv';
 ```
 
-To point the page at a different sheet or tab, publish that tab and replace this one string.
+The published links the snapshots came from are kept in a comment just above them. To re-take
+a snapshot, download either link and save it over the matching file. To point the page back at
+a live sheet, put those links back in place of the two paths.
+
+The page still has to be **served over HTTP** (see [Quick start](#quick-start)) — browsers
+refuse to let a page opened from disk read even a file sitting next to it.
+
+The one thing still fetched from Google is the **post images**, which load from Drive by file
+ID. If those files are ever deleted or unshared, every post falls back to its drawn
+placeholder; the archive itself loses nothing else.
 
 ### Column contract
 
@@ -143,8 +165,8 @@ the rule changes again, it changes there.
 ### Follower counts
 
 A **second tab** of the same workbook holds a weekly follower count, and the Stats tab reads
-it live the same way it reads the tracker. Its own published CSV is `FOLLOWERS_CSV_URL` in
-`js/config.js`.
+it the same way it reads the tracker. Its snapshot is `data/followers.csv`
+(`FOLLOWERS_CSV_URL` in `js/config.js`).
 
 | Column | Contents |
 |---|---|
@@ -1012,6 +1034,7 @@ js/
   render-stats.js       the dashboard
   interactions.js       drag, the rail, the carousel
   main.js               boot and the render dispatcher
+data/                   the archived sheet: tracker.csv, followers.csv
 font/                   Inter, self-hosted (two variable .ttf files)
 img/                    logos, profile pictures, icons (incl. clip_black.png,
                         the Files paperclip). Everything named *_black is a
