@@ -1,139 +1,171 @@
 # FUNalo MAX — Social Media Calendar
 
-> **Archive.** The tracker is no longer in use. This page now reads a frozen copy of the sheet
-> from `data/` in this folder instead of the live Google Sheet, so it shows the same thing
-> forever and keeps working if the sheet is moved, unpublished or deleted. See
-> [The data](#the-data).
+A static page that reads **and edits** the
+[Solaire Social Media Dashboard](https://mineskiglobal.sg.larksuite.com/wiki/CzJ2w168Dip8yKkaev1lKEiYgac)
+Base in Lark. Everyone logs in with their own Lark account first; everything on the page is read
+from the Base as that person, and every change is written back to it the same way. Five views:
 
-A statically-hosted page that reads the team's posting tracker and turns it into three
-views:
-
-- **Calendar** — a month grid showing, for each day, a chip per platform with a post count,
+- **Calendar**: a month grid showing, for each day, a chip per platform with a post count,
   grouped by brand.
-- **Day view** — a horizontal rail of day columns you drag through, where each post can be
+- **Day view**: a horizontal rail of day columns you drag through, where each post can be
   drawn as a mock-up of the platform it is going out on.
-- **Stats** — KPI cards and charts covering brand, platform, format, status, pacing and how
-  much of the tracker is still unfilled.
+- **Table**: every post as a plain row, grouped, sorted, searched and filtered. A row opens the
+  post's record card, where every field can be changed.
+- **Stats**: KPI cards and charts covering brand, platform, format, status, pacing and how
+  much of the calendar is still unfilled, plus the weekly follower counts.
+- **Boosting & GP**: the project's gross profit week by week (to date and as forecast), the
+  boosting campaigns and their spend, the Meta ad review and the paid-ads margin.
 
-Nothing is ever written back. While the tracker was in use the Google Sheet was the single
-source of truth and this page a read-only lens over it; as an archive, the files in `data/`
-are.
+No Google Sheet is involved any more. The one thing still loaded from Google is the **post
+images**, from Drive (see [The real creative](#the-real-creative)).
+
+Version: see `APP.version` in `js/config.js` (also shown beside the title) and
+[CHANGELOG.md](CHANGELOG.md).
 
 ---
 
 ## Quick start
 
-The page **must be served over HTTP**. Opening `index.html` by double-clicking it will not
-work (see [Why it cannot run from disk](#why-it-cannot-run-from-disk)).
+The page **must be served over HTTP, at `http://127.0.0.1:9128/`**. That address is registered
+on the Lark app as a Redirect URL, which is where Lark sends people back to after they log in;
+another port or `localhost` can show the page but can't finish a login.
 
 From the project folder:
 
 ```bash
-python -m http.server 8000
+python tools/serve.py        # or: npm run serve
 ```
 
-Then open <http://localhost:8000>.
+Then open <http://127.0.0.1:9128/> and press **Log in with Lark**.
 
-Any other static server works just as well:
+`tools/serve.py` turns caching off, so a reload always picks up edited files, and refuses to
+start if the port is taken (an old server still running) rather than sharing it.
+
+Offline tests (no browser, no network, no Lark):
 
 ```bash
-npx serve .
+npm test                     # node tests/run-all.mjs
 ```
 
 ### Hosting it
 
-The site is plain HTML, CSS and JavaScript with no build step and no dependencies, so it can
-be dropped onto any static host as-is:
+The site is plain HTML, CSS and JavaScript with no build step and no dependencies, so it can be
+dropped onto any static host as-is. For logging in to work at a new address, three things must
+know about it:
 
-| Host | How |
+| Where | What to add |
 |---|---|
-| GitHub Pages | Commit the folder, then Settings → Pages → deploy from branch |
-| Netlify / Vercel | Drag the folder onto the dashboard; no build command, publish directory `.` |
-| Internal web server | Copy the folder into any directory the server already serves |
+| The Lark app (`cli_aab0716138b8ded3`) | the address as a **Redirect URL** |
+| The Lark proxy | the address's origin in its `ALLOWED_ORIGINS` |
+| `index.html` | nothing, unless the proxies change: `connect-src` lists the two proxies |
 
-Everyone who opens the page gets the current contents of the sheet, because the fetch happens
-in their browser at load time.
+The page checks the first two before anyone presses the button, and says which is missing.
 
 ### Why it cannot run from disk
 
-Google's published-CSV endpoint answers with a `307` redirect. That redirect carries CORS
-headers only when the request comes from a real web origin:
-
-```
-Origin: http://localhost:8000   ->  307 Access-Control-Allow-Origin: http://localhost:8000   works
-Origin: https://your-host.com   ->  307 Access-Control-Allow-Origin: https://your-host.com   works
-Origin: null   (file://)        ->  307 with no CORS header                                  blocked
-```
-
-A page opened from disk has the origin `null`, so the browser blocks the request. Separately,
-browsers also refuse to load ES modules over `file://`, so the scripts would not start either.
-
-The page detects this and shows an explanation with the fix rather than a blank screen.
+Browsers refuse to load ES modules over `file://`, so the scripts would not start, and Lark
+can't send anyone back to a page that has no web address. The page detects this and shows an
+explanation with the fix rather than a blank screen.
 
 ---
 
-## The data
+## Logging in
 
-**Source: two CSV files in `data/`**, snapshots of the workbook's two tabs taken when the
-tracker was retired:
+**Log in with Lark** sends you to Lark's own login page and back. Under the hood it's OAuth 2.0
+with PKCE: the page never sees or holds the Lark app's secret (the shared Lark proxy adds it to
+the one call that needs it), and the one-time verifier means an intercepted login code is
+useless to anyone else.
 
-| File | Tab | Contents |
+- **A login lasts about 2 hours.** The pill at the right of the app bar shows your photo and
+  the time left, and turns amber in the last 10 minutes. At 5 minutes a notice offers **Log in
+  again**.
+- **One login covers every Mineski tool in this browser** (`js/session.js`), and closing the
+  tab doesn't log you out.
+- **Log out** (in the pill's menu) ends the login in every Mineski tool in this browser. It is
+  local only, since Lark has no way to cancel a token: you stay logged in to Lark itself.
+- **When a login ends** (it expired, you logged out here or in another tab, or Lark refused
+  it), the card closes, everything read from the Base is dropped from memory and the screen,
+  and the login screen says why. An edit you hadn't saved is kept in this browser and comes
+  back after the next login (not after Log out).
+- **A save is never started with less than a minute left** on the login: the card says the
+  login is about to end and offers to log in again first, so a write is never cut off halfway.
+
+---
+
+## The data: the Base in Lark
+
+**Source: the Solaire Social Media Dashboard Base** (`BASE` and `TABLES` in `js/config.js`).
+Each table is found by its id; the page checks every table's columns each time it reads it.
+
+| Table | One row is | Read by |
 |---|---|---|
-| `data/tracker.csv` | the posting tracker | 111 posts, Sep 7 – Oct 17 2026 (plus 11 blank rows, which are skipped) |
-| `data/followers.csv` | the weekly follower count | readings for Sep 21, Sep 28 and Oct 6 2026 |
+| Posts | one posting | Calendar, Day view, Table, Stats, the record card |
+| Followers | one account's follower counts on one date | Stats |
+| Boost Campaigns | one boosting campaign | Boosting & GP |
+| Boost Daily Spend | one campaign on one day | Boosting & GP |
+| Boosted Ads | one ad in the Meta Ads tracker | Boosting & GP |
+| Paid Ad Lines | one ad bought through Adspark: its cost and what was billed | Boosting & GP |
+| GP Ledger | one billing, cost or deduction, Actual or Forecast | Boosting & GP |
 
-Both are exactly what Google's published CSV export returned, byte for byte, so the page
-parses them the same way it parsed the live sheet. The paths live in `js/config.js`:
+The Posts and Followers tables are read when the page opens and again every minute while
+**Auto** is ticked (and on **Refresh** or `R`). The five finance tables are read the first
+time the Boosting & GP tab is opened, and refreshed with the rest from then on.
 
-```js
-export const CSV_URL = 'data/tracker.csv';
-export const FOLLOWERS_CSV_URL = 'data/followers.csv';
-```
+### Where it came from
 
-The published links the snapshots came from are kept in a comment just above them. To re-take
-a snapshot, download either link and save it over the matching file. To point the page back at
-a live sheet, put those links back in place of the two paths.
+The Base was filled once from the team's workbooks (with `tools/lark-setup/`, see
+[Setting up the Base](#setting-up-the-base)):
 
-The page still has to be **served over HTTP** (see [Quick start](#quick-start)) — browsers
-refuse to let a page opened from disk read even a file sitting next to it.
+| Table | From |
+|---|---|
+| Posts | `[Dashboard] Solaire SMM & CM.xlsx`: MASTERSHEET, OCT-MASTERSHEET, NOV-MASTERSHEET and DEC-MASTERSHEET |
+| Followers | the weekly follower counts in the same workbook |
+| Finance tables | `[EXT] Solaire Online _ FunaloMax - Mineski - Data Tracker.xlsx` and `2026-2027 SOLAIRE Monitoring Sheet.xlsx` |
 
-The one thing still fetched from Google is the **post images**, which load from Drive by file
-ID. If those files are ever deleted or unshared, every post falls back to its drawn
-placeholder; the archive itself loses nothing else.
+**October follows OCT-MASTERSHEET.** The agency changed in mid-October and both sheets list
+October posts; OCT-MASTERSHEET is the baseline for the whole month, so MASTERSHEET's October
+rows were left out, including the ones OCT-MASTERSHEET doesn't have. Every imported post keeps
+its **Source** (which sheet) and **Source Row**, shown under *Where it's from* on its record
+card. Posts added on the page have neither.
 
-### Column contract
+From now on the Base is the source of truth: edit it on this page or in Lark directly, and the
+workbooks are only history.
 
-Columns are matched **by name, not by position**, after normalising the header (lowercased,
-punctuation and spaces stripped). Columns can be reordered or renamed within their accepted
-aliases without breaking the page. A column that is missing entirely is treated as empty
-rather than causing an error.
+### The Posts table
 
-| Column | Required | Accepted aliases | Notes |
-|---|---|---|---|
-| Posting Date | **yes** | `date`, `postdate` | `Sep 11, 2026 (Fri)`. The `(Fri)` part is ignored — the date itself is authoritative |
-| Posting Time | no | `time`, `posttime` | `12:00:00 AM`. Missing or unreadable means midnight |
-| Approval Deadline | no | `deadline` | Same date format |
-| Brand | **yes** | `account` | See [Brands](#brands) |
-| Platform | no | `channel` | Blank renders as `Unspecified` |
-| Type of Post | no | `posttype`, `type` | Blank renders as `Unspecified` |
-| Description of this Posting | no | `description` | Currently unused by the sheet |
-| Owner | no | `assignee` | Shown as the author of an internal note |
-| Status | no | — | See [Statuses](#statuses) |
-| Files | no | `file`, `asset`, `assets` | Filename or folder label; printed on the media placeholder |
-| Copywriting/Caption | no | `caption`, `copywriting`, `copy` | Multi-line, emoji, hashtags and links all supported |
-| Post Link | no | `livelink`, `link` | The live post, once published |
-| Notes/Comments | no | `notes`, `comments`, `remarks` | Rendered as an internal note on the post |
-| Files Chip URL | no | `fileschip`, `fileurl`, `assetlink` | Google Drive link to the creative — a single file or a folder |
-| Drive Folder File List | no | `folderfilelist`, `filelist` | Every file inside that folder, written by an Apps Script. This is what lets the page show the real creative: a browser cannot look inside a folder link on its own |
+| Column | Type | Notes |
+|---|---|---|
+| Title | Text (primary) | What the post is, in a few words |
+| Posting Date | Date | **Required.** A calendar day in Manila time (UTC+8) |
+| Posting Time | Text | `5:00 PM`. Blank means no time is set: the page says `No time`, never midnight |
+| Brand | Single select | **Required.** FUNaloMAX, FUNaloMAX Studios, Solaire Online |
+| Status | Single select | See [Statuses](#statuses) |
+| Platform | Multiple select | Facebook, Instagram, TikTok, YouTube, X, LinkedIn |
+| Type of Post | Multiple select | The format, plus KOL/UGC Shares where it is one |
+| Approval Deadline | Date | |
+| Owner | Text | Shown as the author of an internal note |
+| Approval Deck | Checkbox | In the client approval deck |
+| Description | Text | |
+| Caption | Text | Multi-line, emoji, hashtags and links all supported |
+| Post Link | Text | The live post; one link per line for a crosspost |
+| Drive Link | Text | The asset folder or file in Drive |
+| Drive Files | Text | Drive links to the creative itself; the calendar draws these |
+| Files | Text | File names, as the team writes them |
+| Notes | Text | Rendered as an internal note on the post |
+| Source, Source Row | Single select, Number | Which workbook row it was imported from |
 
-A row with **no readable Posting Date is skipped** — it cannot be placed on a calendar. Every
-other blank is handled gracefully.
+Columns are found **by name**. A column that is missing, or has become another type, is
+reported once per load ("The Posts table needs a look in Lark") and editing that field is
+switched off until it's fixed; the rest of the page carries on. Select options are read from
+Lark itself, so an option added in Lark shows up in the card on the next read.
+
+A row with **no Posting Date is not drawn**: it can't be placed on a calendar.
 
 ### How blanks are treated
 
 Rows missing a Platform or a Type of Post are **never hidden**. They appear everywhere with an
 `Unspecified` label, a dashed chip outline and a small `!` marker, and they are filterable like
-any other value — so a gap in the tracker is visible to the team instead of quietly vanishing.
+any other value — so a gap in the Posts table is visible to the team instead of quietly vanishing.
 
 Where the Type of Post is blank, the page will additionally guess the *format* from the asset
 filename (`.gif` implies an animated post, `.mp4` a video, `.jpg`/`.png` a static image) purely
@@ -142,7 +174,7 @@ hint, so the guess never masks the missing value.
 
 ### What counts as one post
 
-**One row in the tracker is one post**, however many platforms it goes out on. A row with
+**One row in the Posts table is one post**, however many platforms it goes out on. A row with
 `Facebook, Instagram` in its Platform cell is one piece of creative and one deliverable
 against the monthly plan, so it counts once — in the app bar, `showing N of M`, the count on a
 day strip, a calendar cell, the filter-menu counts, both notifications, and every total on the
@@ -164,29 +196,16 @@ the rule changes again, it changes there.
 
 ### Follower counts
 
-A **second tab** of the same workbook holds a weekly follower count, and the Stats tab reads
-it the same way it reads the tracker. Its snapshot is `data/followers.csv`
-(`FOLLOWERS_CSV_URL` in `js/config.js`).
+The **Followers** table holds the weekly follower counts, and the Stats tab reads it alongside
+the Posts table: one row per account per reading, with `Account`, `Date` and a count per
+platform (`Facebook` … `LinkedIn`), blank where there is no account.
 
-| Column | Contents |
-|---|---|
-| `Date` | the day the count was collected, in either `Sep 21, 2026 (Mon)` or `9/21/2026` |
-| `Account` | the account the row is about |
-| `Facebook` … `LinkedIn` | the follower count on each platform, blank where there is no account |
-| *(spacer)* | an empty column separating the two blocks |
-| `Account` + six more | the profile URL per platform — a static directory, the same every week |
-
-Columns are matched **by header name**, not by position, so a platform can be added or the six
-reordered without touching the code.
-
-**Blank rows are not zeros.** The whole schedule is pre-created — every week from the first
-reading to next March already exists with empty cells, waiting to be filled in. A row only
-counts as a reading when it actually carries a number, and an empty platform cell is *absent*
-rather than `0`: "not measured" and "nobody is following" are different facts, and treating
+**Blank cells are not zeros.** A row only counts as a reading when it actually carries a
+number, and an empty platform cell is *absent* rather than `0`: "not measured" and "nobody is following" are different facts, and treating
 them as the same would draw a collapse that never happened.
 
-**Accounts are not brands.** The tracker plans work per brand; this tab counts followers per
-account, and `FUNalo MAX (Backup)` is a second Facebook page belonging to the FUNalo MAX
+**Accounts are not brands.** The Posts table plans work per brand; the Followers table counts
+followers per account, and `FUNalo MAX (Backup)` is a second Facebook page belonging to the FUNalo MAX
 brand. Where a brand owns several accounts, its figure **on each platform is the higher of
 them** — the parenthetical is a backup, so the live page is whichever one is actually carrying
 the audience, and summing them would double-count the same brand's reach on the same channel.
@@ -208,7 +227,7 @@ and several lines had to share it; once every line can have a colour of its own,
 channel saying the same thing is only noise.
 
 Those colours come from `--acc-0` … `--acc-5` in `css/tokens.css`, handed out by an account's
-position in the sheet rather than taken from its brand — a brand can own a page *and* its
+position in the Followers table rather than taken from its brand — a brand can own a page *and* its
 backup, and the two land on the same chart, so brand colour would draw them as one. An
 account keeps its colour across every chart, so FUNalo MAX is the same blue on Facebook as on
 TikTok.
@@ -260,39 +279,40 @@ A skipped week is not a drop: the comparison is between the last two weeks that 
 reading, so a missed collection shifts the baseline instead of reporting everybody falling to
 zero.
 
-**The follower tab never gates the page.** It is a separate request, fetched alongside the
-tracker rather than after it, and a failure yields no readings rather than an error — a page
-that refused to show a month of planned posts because a second tab was unreachable would be
-trading the important thing for the incidental one.
+**The Followers table never gates the page.** It is a separate read, made alongside the
+Posts table rather than after it, and a failure yields no readings rather than an error — a
+page that refused to show a month of planned posts because a second table was unreadable would
+be trading the important thing for the incidental one.
 
 ---
 
 ## Brands, platforms, formats and statuses
 
-All four are defined as lookup tables at the top of `js/config.js`. Sheet values are normalised
+All four are defined as lookup tables at the top of `js/config.js`. Values from Lark are normalised
 (lowercased, punctuation stripped) and matched against an alias list, so `Tiktok`, `TikTok` and
 `tiktok` all land on the same entry. **Anything unrecognised still renders** — it simply falls
 back to a neutral label rather than being dropped.
 
 ### Brands
 
-| Sheet value | Display name | Handle | Avatar |
+| Lark value | Display name | Handle | Avatar |
 |---|---|---|---|
 | `FUNaloMAX` | FUNalo MAX | `@FUNaloMAX` | `img/profile_funalomax.png` |
 | `FUNaloMAX Studios` | FUNalo MAX Studios | `@funalomaxstudio` | `img/profile_funalomax_studios.jpg` |
 | `Solaire Online` | Solaire Online | `@SolaireOnline` | `img/profile_solaire_online.jpg` |
 
-FUNalo MAX Studios has no rows in the sheet yet. It is wired up in advance, so it will appear
-with the right avatar and handle the first time a row uses it.
+FUNalo MAX Studios is wired up in advance, so it appears with the right avatar and handle the
+first time a post uses it.
 
-**To add a brand:** add an entry to `BRAND_META` (label, handle, avatar path, colour) and, if
-the sheet spells it differently, an entry in `BRAND_ALIASES`. Drop the avatar into `img/`.
-Nothing else needs to change — the filter bar, calendar chips, mock headers and stats all read
+**To add a brand:** add it as an option of the Brand column in Lark (so the record card offers
+it), add an entry to `BRAND_META` (label, handle, avatar path, colour) and, if Lark spells it
+differently, an entry in `BRAND_ALIASES`. Drop the avatar into `img/`. Nothing else needs to
+change — the filter bar, calendar chips, mock headers and stats all read
 from that one table.
 
 ### Platforms
 
-| Sheet value | Rendering in Layout mode | Logo |
+| Lark value | Rendering in Layout mode | Logo |
 |---|---|---|
 | `Facebook` | Facebook mock | `img/fb.png` |
 | `Instagram` | Instagram mock | `img/ig.png` |
@@ -314,7 +334,7 @@ module and register it in `js/mocks.js`.
 
 ### Types of post
 
-| Sheet value | Placeholder |
+| Lark value | Placeholder |
 |---|---|
 | `Static Post` | one image block, sized to the platform (1:1 on Facebook, 4:5 on Instagram) |
 | `Reels/Shorts` | full-width block with a play badge, a drifting sheen and a scrub bar |
@@ -330,7 +350,7 @@ beside them. The play badge and the motion are what say "this one moves".
 
 A **Story is the exception**: it is a still photo about as often as it is a clip, so it earns
 the play badge and the sheen only when the `Files` cell names a video (`.mp4`, `.mov`,
-`.webm`, `.avi`). That cell is the only place the sheet ever states a file type - the Drive
+`.webm`, `.avi`). That field is the only place a post ever states a file type - the Drive
 listing is bare URLs, and a Drive thumbnail looks identical whether it was made from a photo
 or from a video - so this is positive evidence or nothing, and a Story with no filename is
 drawn as a still. Write the filename into `Files` and the badge comes back.
@@ -361,46 +381,40 @@ no longer needs anyone to do anything.
 
 | Control | What it does |
 |---|---|
-| **Refresh** | Re-reads the sheet without reloading the page. Shortcut: `R`. A red dot on the button shows while a read is in flight |
-| **Auto** | Ticked by default; re-reads the sheet every minute. Untick to hold the data still. The choice is remembered |
-| **Sheet** | Opens the tracker in a new tab. This page is read-only, so this is the way back to where the data is actually edited |
+| **New post** | Opens an empty record card. The post is added to the Posts table when you press **Add post** |
+| **Refresh** | Reads Lark again without reloading the page. Shortcut: `R`. A red dot on the button shows while a read is in flight |
+| **Auto** | Ticked by default; reads Lark again every minute. Untick to hold the data still. The choice is remembered |
+| **Open in Lark** | Opens the Base in Lark in a new tab, for anything easier done there |
 | **Simple / Layout** | Switches how posts are drawn (see below) |
 | **Theme** | Light, match-system, or dark |
+| **The pill** | Your photo and the time left on your login; its menu has **Log in again** and **Log out** |
 
-The line under the title shows the post count and how long ago the data was fetched.
-
-The sheet address lives in `SHEET_URL` in `js/config.js`, next to the `CSV_URL` it publishes
-from - so pointing the page at a different tracker means editing one file.
+The line under the title shows the post count and how long ago the data was read. The
+version beside the title is `APP.version` in `js/config.js`.
 
 ### Keeping up to date
 
-With **Auto** ticked - it is on by default - the page re-reads the sheet every minute. Two
-details make that safe to leave running on a wall display:
+With **Auto** ticked - it is on by default - the page reads Lark every minute. Two details make
+that safe to leave running on a wall display:
 
-- Each poll compares a fingerprint of the raw CSV against the last one. When nothing in the
-  sheet has changed, the page touches no DOM at all; it only bumps the "synced" clock. It
-  never redraws itself under someone who is reading.
+- Each poll compares a fingerprint of what Lark sent against the last one. When nothing in the
+  Base has changed, the page touches no DOM at all; it only bumps the "synced" clock. It never
+  redraws itself under someone who is reading.
 - Polling pauses while the tab is in the background and catches up the moment you return.
 
 Untick **Auto** and the page holds whatever it last loaded until you ask for more. Ticking it
-again fetches straight away if the data has gone stale.
+again reads straight away if the data has gone stale.
 
 A **red dot** on the Refresh button shows whenever a read is actually in flight, the silent
-minute poll included, so there is always a visible sign that the page is talking to Google.
+minute poll included, so there is always a visible sign that the page is talking to Lark.
 
 The **Refresh** button (or `R`) does the same thing on demand and tells you what it found.
-
-**Every read carries a cache-busting parameter**, the first one included. `no-store` alone
-only bypasses the *browser* cache, while Google's own edge keeps serving a cached copy for
-several minutes after a cell changes — so without the param the very first paint can be the
-one showing yesterday's sheet, and it stays wrong until the minute poll comes round. That is
-the least forgiving moment for it, since somebody who has just edited the sheet and reloaded
-concludes the page is broken.
 
 Everything you were looking at survives a refresh - active filters, collapsed posts, the
 month, the selected day and the rail's scroll position. If a refresh fails, the data on screen
 stays put; a manual one says so, an automatic one stays quiet, because the next attempt is a
-minute away.
+minute away. A save on this page puts Lark's copy of the post on screen at once, then reads
+the rest again quietly.
 
 ### Notifications
 
@@ -418,7 +432,7 @@ reach for it. Passing toasts queue above them rather than landing on top.
   a box that stayed shut for the rest of the session would quietly turn a real backlog into
   nobody's problem. The window is `ALERT_SNOOZE_MS` in `js/config.js`.
 
-A refresh that finds the sheet **unchanged** deliberately does not re-raise anything. Nothing
+A refresh that finds the Base **unchanged** deliberately does not re-raise anything. Nothing
 about the situation changed, and with a poll every minute a notice that returned each time
 would just train people to close it without reading it.
 
@@ -427,9 +441,9 @@ would just train people to close it without reading it.
 A posting due **today or tomorrow** that is not yet marked `Posted` is *coming up*. The notice names how many there are, which brands, and when the soonest one is
 due; **Review them** clears the other filters and opens the day the soonest one sits on.
 
-The window is keyed on the **date**, not on the exact timestamp. Every row in this tracker
-carries `12:00:00 AM`, so a timestamp window would count today's posts as already in the past
-one minute after midnight and never warn anybody about them. The day is the unit the team
+The window is keyed on the **date**, not on the exact timestamp. Many posts have no Posting
+Time, so a timestamp window would count them as already in the past one minute after midnight
+and never warn anybody about them. The day is the unit the team
 plans in, so the day is the unit the warning uses. Change `UPCOMING_WINDOW_DAYS` in
 `js/config.js` to look further ahead.
 
@@ -508,6 +522,63 @@ index.html#v=day&m=2026-09&d=2026-09-18&b=funalomax&p=instagram
 ```
 
 ---
+
+## Editing posts
+
+Every post can be changed from the page, straight into the Posts table, through its **record
+card**. It opens from:
+
+- a row in the [Table](#table) view (click it, or `Enter` when it has focus);
+- the **pencil** in every post's header in the Day view, and **Edit** under a post in the
+  spotlight;
+- **New post** in the app bar or the Table view's header, the **+** on a day strip, or the **+**
+  that appears when you point at a day in the Calendar (those last two start on that day).
+
+### The record card
+
+One row of the Posts table laid out as a filled-in document: its name, brand, status and date
+at the top with **Open in Lark ↗** (which opens that very row in Lark), then every field in
+five groups (*Post*, *Schedule*, *Content*, *Links and files*, *Notes*), each with an editor
+that fits it: chips for Platform and Type of Post, menus for Brand and Status, date and time
+pickers, and text boxes. Addresses in the link fields are listed under them as links. *Where
+it's from* shows the workbook row an imported post came from and its Lark record ID (click to
+copy).
+
+A field you change is marked **changed**, with what Lark has under it (`Was: …`), and the Save
+button counts the changes. `Ctrl`+`Enter` saves. `Esc`, **Cancel** or a click outside the card
+closes it, after asking first if anything is unsaved.
+
+### What a save does
+
+1. **Reads the row again** and checks that the fields you changed still hold what the card
+   opened with. If someone changed one of them in the meantime, nothing is written: the card
+   lists what moved and offers **Reload it** (Lark's version where it moved, your other changes
+   kept) or **Save anyway**.
+2. **Writes only the fields you changed.** Nothing else in the row is touched.
+3. **Reads the row back** and compares it with what was sent. The notice says
+   `Saved “…”` / `All N changed fields were checked in Lark`, or names any field where Lark
+   holds something else, with a link to the row.
+
+If the answer from Lark is unclear (a dropped connection, a timeout), the page **looks before
+saying anything**: it reads the row and tells you whether your change is there. It never
+retries a save on its own.
+
+- **Nothing blank is ever written.** An empty field is left out; a field is cleared in Lark
+  only when you empty one that had a value.
+- **Select values must be options in Lark.** The card offers Lark's own options and never
+  adds new ones. A value that isn't an option (say, a status typed in Lark's grid) is kept as
+  it is unless you pick another; to offer a new one, add the option in Lark first.
+- **New posts** need a Posting Date and a Brand. Each new post carries a token, so pressing
+  **Add post** again after an unclear answer can't add it twice.
+- **Delete post** asks twice, then removes the row from the Posts table for everyone. It can't
+  be undone from this page. If your Lark account isn't allowed to delete rows, the card says so
+  and nothing is deleted.
+- **Unsaved work survives a re-login.** An edit in progress is kept for the tab
+  (sessionStorage) and a new post's draft for two days (localStorage); both come back once the
+  posts have loaded again. Log out drops them.
+
+The page can't rename a table or a column, or add a select option: the Lark proxy passes only
+reads and `POST`, and those changes need other methods. Do them in Lark itself.
 
 ## The views in detail
 
@@ -724,20 +795,43 @@ back in the strip still opens in full here.
 Day columns are built as you approach them rather than all at once, so switching to Layout
 mode over thirty days stays instant.
 
+### Table
+
+Every post as one row: date (and weekday), time, the post's title with the start of its
+description or caption, brand, platforms, type, status, owner, approval deadline, and links to
+the live post and the Drive folder. A post with no title, description or caption yet (most of
+OCT-MASTERSHEET) is named by what it is and where, *Reels/Shorts on Instagram*, marked *No title
+yet*.
+
+- **Group by** week (the default), month, day, brand, platform, type of post, status or owner,
+  or no grouping. Each group's header shows its count and how many of its posts are late, and
+  folds away with a click; **Fold all groups** folds or opens them all. Grouped by platform, a
+  crosspost is listed under each of its platforms.
+- **Sort** by clicking a column header; click again to reverse. Blank owners and deadlines stay
+  at the bottom either way.
+- **Search** matches the title, description, caption, notes, owner, files, brand, platform,
+  type, status and source, every word you type.
+- **Show** *The month picked* (with the month arrows) or *Every month*.
+- The **filter bar** applies here as everywhere else.
+- A late post (its date has passed without it being marked Posted) has its date in red.
+
+Clicking a row, or `Enter` on it, opens its [record card](#the-record-card). Links in a row
+open where they point without opening the card. The grouping, sort and range are remembered.
+
 ### Stats
 
-Every number respects the active filters, and every number counts **posts, not sheet rows** -
+Every number respects the active filters, and every number counts **posts, not platforms** -
 see [What counts as one post](#what-counts-as-one-post).
 
 **Brand distribution and Monthly deliverables**
 
 The top of the tab is laid out the way the client deck lays out the plan: three brand tiles,
 a content-type x brand grid, then one tile per format with its purpose underneath. Every
-figure is the tracker set against the plan, three deep:
+figure is the Posts table set against the plan, three deep:
 
 | | Meaning |
 |---|---|
-| The big number | posts the tracker has scheduled this month, any status |
+| The big number | posts scheduled this month, any status |
 | `/ 56` beside it | what the monthly plan commits to |
 | The bar | green for posted, the accent for scheduled but not yet out, the empty track for the gap still to the plan |
 
@@ -751,7 +845,7 @@ commitment, so they cover the month selected in the calendar. Filters still appl
 to `Posted`, they read as delivered against committed.
 
 Planned brands and formats always appear, even at zero: `0 / 12` Carousels is exactly what
-this is for. Anything the tracker has that the plan does not — a Story, an unassigned brand —
+this is for. Anything the Posts table has that the plan does not — a Story, an unassigned brand —
 is added after them and marked `not in plan`.
 
 **The plan lives in `PLAN` in `js/config.js`.** Only the brand x format grid is stored; the
@@ -802,6 +896,43 @@ It now marks one thing: a matrix cell with nothing in it. If you add to this tab
 tokens; a raw `px` or colour in a rule is the bug.
 
 ---
+
+### Boosting & GP
+
+The project's money side, read from the five finance tables (see
+[The data](#the-data-the-base-in-lark)).
+
+**Gross profit.** Four figures at the top: *GP to date* at the end of the last full week (after
+deductions, with the figure before them), *This week* (to date if the week goes to plan, and
+the week on its own), *At the end* (the last week in the forecast: after deductions, before them
+and after loan interest), and *Billed to date* against the project total. Below them, GP to
+date week by week (before and after deductions, the weeks still ahead dashed because they are
+the forecast), billing against cost per week, and the week-by-week table.
+
+How the numbers are worked out (also spelled out at the bottom of the tab):
+
+- Every row of the **GP Ledger** has a Kind (Billing, Cost or Deduction), a Category, Start
+  and End dates, an Amount and a Basis (Actual or Forecast). Its amount is **spread evenly
+  over the days** from Start to End, then added up per week: Monday to Sunday, numbered the ISO
+  way, so Dec 7–13 2026 is W50 and 2026 has a W53.
+- **Actual or Forecast** is decided per Kind, per Category, per month (the month its Start
+  falls in). A month that has ended counts its Actual rows (the Forecast only when nothing
+  actual was recorded); the running month and the months ahead count whichever is larger,
+  since a forecast is the floor for a month still in progress and actuals that already passed
+  it are the better number. The months where the two differ are listed, with which was used.
+- **GP** = billing − cost. **After interest** also takes off loan interest. **Final GP** takes
+  off every deduction (loan interest, allowances, value-add spend). *To date* adds up every
+  week from the first one, so "at W50 the project is at x% GP" is everything billed and spent
+  up to the end of W50.
+
+**Boosting.** Budget against spend, impressions and reach, clicks, link clicks and CTR, cost
+per 1,000 impressions and per click; spend per week by brand (a campaign with no daily rows is
+spread evenly over its dates); every campaign with its use of budget; the Meta ad review
+(status of every ad, and how appeals went); and the paid-ads margin per month (what Adspark
+charged against what was billed to the client).
+
+The finance tables are edited in Lark itself: each card has an **Open in Lark** link to its
+table. **Refresh** picks up the changes.
 
 ## Mock layouts
 
@@ -886,8 +1017,8 @@ yet still looks like one.
   not the Instagram post, and sending the Instagram card to it would be a click landing
   somewhere the card never claimed to go. So a link another platform has already claimed is
   left alone: the card falls back to the asset in Drive, which every platform on the row
-  genuinely shares, and hovering it says why — *"Not live on Instagram yet — the tracker has a
-  link for Facebook only"*. Add the Instagram URL to the cell and the card starts opening it.
+  genuinely shares, and hovering it says why — *"Not live on Instagram yet: the post has a
+  link for Facebook only"*. Add the Instagram URL to its Post Link and the card starts opening it.
 
   The cell's link is still used for a platform of its own when nothing in it belongs to anybody
   else: a single-platform row, or a shortened URL whose host tells us nothing.
@@ -960,7 +1091,7 @@ Four things follow from that, and they are deliberate:
   our marker for "this one moves", not a copy of their UI, so it is drawn small.
 - **There is no status bar.** A clock and a battery say "phone" but say nothing about the post,
   and on a planning tool a rendered time is exactly the sort of set dressing somebody could
-  read as data from the tracker.
+  read as data from the Base.
 
 TikTok adds the follow `+` on the avatar and the sound credit under the caption; Shorts adds a
 Subscribe pill beside the channel and labels Save and Share with a word rather than a count,
@@ -968,21 +1099,69 @@ the way it does.
 
 ### About the engagement numbers
 
-The tracker holds no performance data, so the likes, comments, shares and views on the mock
+The Posts table holds no performance data, so the likes, comments, shares and views on the mock
 layouts are **fabricated**. They exist to make the mock-ups read like real posts and mean
 nothing.
 
 They are generated from a seed derived from each post's own identity, so they stay identical
 across re-renders, filter changes, theme switches, refreshes and reloads — a number that
 reshuffled every time you touched a filter would make the whole view feel broken. Every figure
-on the **Stats** tab, by contrast, is counted from the tracker and is real.
+on the **Stats** tab, by contrast, is counted from the Posts table and is real.
 
 ---
 
+## Setting up the Base
+
+`tools/lark-setup/` is a separate page, served by the same server at
+<http://127.0.0.1:9128/tools/lark-setup/>, that made the Base what it is. It uses the same
+login.
+
+| Button | What it does |
+|---|---|
+| **Check** | Reads the Base and compares every table and column with `js/lark/tables.js`. Changes nothing |
+| **Build** | Creates the tables and columns that are missing, with their types and options |
+| **Import** | Adds the workbook rows from a `seed.json` placed beside the page, matching on each table's key (Posts: Source + Source Row), so a second run adds nothing twice |
+| **Verify** | Reads everything back and compares it with `seed.json`, cell for cell |
+
+`seed.json` is built from the workbooks outside this folder and is **not kept here**: it
+holds the finance figures, and this folder is meant to be hosted. Put it in place for a run,
+then delete it.
+
+Build can't rename a table or a column or add a select option (the Lark proxy passes only
+reads and `POST`); where one is needed it says exactly what to change in Lark, then you run
+Build again.
+
+## Settings and storage
+
+| Key | Where | Holds | Cleared |
+|---|---|---|---|
+| `fmcal.v1` | localStorage | theme, view, Simple / Layout, Auto, the Table view's grouping, sort and range | never (preferences) |
+| `fmcal.edits` | sessionStorage | an edit in progress: the record, what it opened with and your changes | on save, discard, or Log out |
+| `fmcal.draft` | localStorage | a new post in progress and its token | on add, discard, Log out, or after 2 days |
+| `fmcal.auth.pending` | sessionStorage | a login under way (the PKCE verifier and state) | when Lark sends you back |
+| `mineski.auth.token`, `mineski.auth.user` | localStorage | the Lark login shared by every Mineski tool, and your name and photo | on Log out or when the login ends |
+
+## Security and privacy
+
+- **No secret is in the page or this folder.** The Lark app's secret lives only in the
+  proxy's environment, which adds it to the one call that swaps a login code for a token.
+  The proxy never hands out an app token: everything is read and written as the person who
+  logged in, with their own Lark permissions.
+- **The login token only travels in the `Authorization` header** to the proxy, never in an
+  address, and the page's Content-Security-Policy lets it talk to nothing but itself and the
+  two proxies. No inline script runs.
+- **The login is shared.** One login covers every Mineski tool in this browser, closing the tab
+  doesn't log you out, and Log out (local only) logs you out of all of them. On a shared
+  computer, log out when you're done: that also drops any unsaved edit kept in the browser.
+- **Nothing from the Base is stored by the page** except an unsaved edit or draft (above).
+  Everything else lives in memory and is dropped when the login ends.
+- Post images load from Google Drive by file ID; nothing else goes to Google.
+
 ## Code map
 
-No build step, no framework, no CDN, no npm. `index.html` links the stylesheets and loads
-`js/main.js` as a native ES module.
+No build step, no framework, no CDN, no dependencies (`package.json` only names the two
+scripts). `index.html` links the stylesheets, runs `js/boot-guard.js` and loads `js/main.js` as
+a native ES module.
 
 ```
 index.html              markup shell only; everything else is rendered
@@ -1006,16 +1185,33 @@ css/
   lightbox.css          the overlay
   stats.css             KPI cards and charts
   states.css            loading, error and empty states
+  auth.css              the login screen, the session pill, warning toasts
+  editor.css            the record card, and the buttons that open it
+  table.css             the Table view
+  finance.css           the Boosting & GP tab
 js/
-  config.js             CSV URL and the brand / platform / type / status tables
+  boot-guard.js         classic script: explains file:// and a page that never started
+  config.js             APP, the Lark proxy, the Lark app, the Base and its table ids,
+                        and the brand / platform / type / status tables
+  session.js            the login shared by every Mineski tool (a copy, not edited)
+  lark/
+    errors.js           Lark errors in plain words; which codes mean the login ended
+    net.js              every call to Lark, through the proxy (and its backup)
+    auth.js             logging in (OAuth + PKCE), the login clock, Log out
+    base.js             Base calls: search, read, create, update, delete; cell helpers
+    tables.js           what every table should look like (columns, types, options)
+    store.js            reads a whole table and checks its columns; links into Lark
   utils.js              escaping, formatting, the seeded RNG
-  csv.js                CSV parser and header resolution
+  csv.js                CSV parser (only test.html still uses it)
   dates.js              date parsing and the keys everything buckets on
-  data.js               fetch -> parse -> normalise into Post records
+  data.js               Posts table -> normalised Post records
   state.js              the store, localStorage, deep links
   selectors.js          filtering, grouping and the stats, memoised
   theme.js              light / dark / system
-  render-shell.js       filter bar, the two notifications, status panels, toasts
+  render-shell.js       filter bar, the two notifications, login screen, session pill,
+                        status panels, toasts
+  editor.js             the record card: edit, add and delete posts
+  render-table.js       the Table view
   render-calendar.js    the month grid
   render-dayview.js     the rail and day columns
   render-post.js        captions, media, notes, the simple card
@@ -1027,14 +1223,20 @@ js/
   mock-linkedin.js      |
   mock-tiktok.js        |
   mock-youtube.js       |
-  followers.js          the weekly follower tab: fetch, parse, per-platform series
+  followers.js          the Followers table -> per-platform series
   charts.js             the SVG chart helpers
   lightbox.js           the blacked-out overlay: spotlight and day carousel
   render-plan.js        the plan tiles: brand distribution and monthly deliverables
   render-stats.js       the dashboard
+  finance.js            the GP and boosting numbers (pure: rows in, numbers out)
+  finance-load.js       reads the five finance tables into plain rows
+  render-finance.js     the Boosting & GP tab
   interactions.js       drag, the rail, the carousel
   main.js               boot and the render dispatcher
-data/                   the archived sheet: tracker.csv, followers.csv
+data/                   the old CSV snapshots; no longer read by the page
+tests/run-all.mjs       offline tests (npm test)
+tools/serve.py          the local server (port 9128, no caching)
+tools/lark-setup/       builds and fills the Base (see Setting up the Base)
 font/                   Inter, self-hosted (two variable .ttf files)
 img/                    logos, profile pictures, icons (incl. clip_black.png,
                         the Files paperclip). Everything named *_black is a
@@ -1065,7 +1267,7 @@ the same typeface rather than as one scaled up.
 
 `font-display: swap` means text stays readable in the fallback stack while the faces load, and
 the upright file is preloaded from `index.html`. The italic is not: almost nothing on the page
-is italic, and fetching it up front would compete with the sheet.
+is italic, and fetching it up front would compete with the first read from Lark.
 
 Everything inherits `var(--font)` from `body`, so changing the typeface is one line in
 `css/base.css` plus the `@font-face` blocks.
@@ -1083,7 +1285,8 @@ A few conventions worth knowing before editing:
   touch the DOM.
 - All click handling is delegated from `document` and dispatched on a `data-act` attribute, so
   replacing any chunk of markup can never leave a dead button behind.
-- Every value coming from the sheet is HTML-escaped before it reaches the page.
+- Every value coming from Lark is HTML-escaped before it reaches the page, and links are only
+  made clickable when they are `http(s)`.
 - Switching tabs and switching Simple/Layout are driven by attributes on `<html>` and are pure
   CSS — they rebuild nothing.
 
@@ -1133,41 +1336,44 @@ first:
 
 ## Limitations
 
-- **Read-only.** Edits go in the Google Sheet; this page only reflects them.
-- **The creative is not shown.** The sheet stores filenames and Drive links, not images, and
-  Drive links cannot be embedded, so every image is a labelled placeholder. Click it to open
-  the real asset in Drive.
+- **Only the Posts table is edited from the page.** The finance tables are read-only here and
+  edited in Lark (each card links to its table).
+- **No new select options, renamed columns or renamed tables from the page.** The Lark proxy
+  passes only reads and `POST`. Make those changes in Lark.
+- **No file uploads.** Drive Files and Post Link hold links; attach the creative in Drive.
 - **Engagement figures on mock layouts are invented** — see above.
 - **Engagement figures differ per platform on a crosspost** - deliberately, since the same
   creative would not perform identically on Facebook and Instagram. They are invented either
   way.
-- **Album tile counts default to four.** The sheet does not record how many images a carousel
+- **Album tile counts default to four.** The Base does not record how many images a carousel
   contains; change `CAROUSEL_DEFAULT` in `js/config.js` if a different default suits better.
-- **The sheet must stay published.** Un-publishing it, or regenerating its published link,
-  breaks the page until `CSV_URL` is updated.
-- **Anyone who can open the page can read the tracker.** A published CSV needs no credentials,
-  so treat the page as being as public as the sheet is.
+- **Logging in only works at registered addresses** (see [Hosting it](#hosting-it)).
 
 ---
 
 ## Troubleshooting
 
-**"This page needs to be served over HTTP"** — the file was opened from disk. Start a local
-server (`python -m http.server 8000`) or put it on a host.
+| What you see | What it means, and what to do |
+|---|---|
+| "This page needs to be served over HTTP" | It was opened from disk. Run `python tools/serve.py` and open <http://127.0.0.1:9128/> |
+| The login screen says this address isn't allowed, or isn't registered | The address isn't in the proxy's allowed origins, or isn't a Redirect URL on the Lark app. Use `http://127.0.0.1:9128/`, or ask the admin to add the new address to both |
+| "Login cancelled" | You pressed Cancel on Lark's page. The page needs your OK to read and edit the Base |
+| "That login started in another tab" | Two logins crossed. Press **Log in with Lark** again in this tab |
+| "Your login ended after about 2 hours" | Logins last about 2 hours. Log in again; an unsaved edit comes back |
+| "The calendar couldn't read the Posts table" | Lark refused or didn't answer. The panel says which; check your account can open the Base, then **Try again** |
+| "The Posts table needs a look in Lark" | A column is missing or has changed type. The notice names it; fix it in Lark (or run **Check** in the setup tool) and refresh |
+| "… changed in Lark since you opened it. Nothing was written." | Someone edited the same field at the same time. **Reload it** to see theirs, or **Save anyway** to write yours |
+| "Check these in Lark" after a save | Lark stored something other than what was sent (it trims or reformats some values). The notice names each field; open the row and check |
+| "… isn't an option in Lark" | A select value the Base doesn't offer. Pick another, or add the option in Lark first |
+| "You aren't allowed to delete rows in this Base" | Your Lark role can edit but not delete. Change the Status instead, or ask the Base's owner |
+| Edits to the CSS or JS don't show up | Reload the page. `tools/serve.py` turns caching off; other servers may need `Ctrl`+`Shift`+`R` |
+| Boosting & GP stays on its grey placeholders | The finance tables are still being read (five tables, a few seconds). If it says it couldn't read them, press **Try again** |
 
-**"The tracker could not be loaded"** — the sheet is unreachable. Check that it is still
-published (`File -> Share -> Publish to web`), that the link in `js/config.js` matches, and
-that the network allows `docs.google.com`. The panel links the CSV directly so you can confirm
-in a new tab.
+**A post is missing from the calendar** — its Posting Date is empty in the Posts table. Rows
+without a date cannot be placed and are skipped. Find it in Lark (or search the Table view with
+*Every month*) and give it a date.
 
-**Edits to the CSS or JS do not show up** — the browser cached the old files. Hard-reload with
-`Ctrl`+`Shift`+`R` (`Cmd`+`Shift`+`R` on a Mac). `python -m http.server` sends no cache
-headers, which makes browsers cache aggressively; proper hosts do not have this problem.
-
-**A post is missing from the calendar** — its Posting Date is empty or unreadable. The expected
-form is `Sep 11, 2026 (Fri)`. Rows without a usable date cannot be placed and are skipped.
-
-**A post shows as "Unspecified"** — its Platform or Type of Post cell is blank in the sheet.
+**A post shows as "Unspecified"** — its Platform or Type of Post is blank in the Posts table.
 That is intentional: the row stays visible so the gap gets noticed. Filter by `Unspecified` to
 list them all.
 
@@ -1213,9 +1419,9 @@ whatever it last loaded until you press Refresh.
 click-throughs to the real post. Use the expand button in the post's header to examine it
 instead.
 
-**A post is flagged past due but it did go out** - its Status in the sheet is not `Posted`.
-The flag is driven entirely by that column, so updating the sheet clears it on the next
-refresh.
+**A post is flagged past due but it did go out** - its Status is not `Posted`. The flag is
+driven entirely by that field, so setting it to Posted (on its record card, or in Lark) clears
+it.
 
 **The past-due notification keeps coming back** - it reappears only when the count goes *up*, which
 means another posting has just fallen overdue. Dismissing it again acknowledges the new

@@ -73,7 +73,8 @@ function slideHTML(entry) {
         <div class="lb__fit"><div class="lb__frame">${frame}</div></div>
       </div>
       <p class="lb__caption">${escapeHtml(b.label)} · ${escapeHtml(post.dateLabel)}
-        · ${escapeHtml(post.timeLabel)}</p>
+        · ${post.timeKnown ? escapeHtml(post.timeLabel) : 'no time set'}
+        <button type="button" class="lb__edit" data-act="edit-post" data-post="${escapeHtml(post.id)}">Edit</button></p>
     </article>`;
 }
 

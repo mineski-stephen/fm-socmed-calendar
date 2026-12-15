@@ -1,0 +1,96 @@
+/* ============================================================================
+   auth.css — the login screen, the session pill and the version in the bar.
+   ========================================================================== */
+
+/* Logged out: only the bar's name and theme stay; the rest needs a login. */
+:root[data-auth="out"] .tabs,
+:root[data-auth="out"] .filterbar,
+:root[data-auth="out"] [data-needs-auth] { display: none !important; }
+
+.brand-ver {
+  font-size: 11.5px; font-weight: 500; color: var(--text-faint);
+  margin-left: 6px; letter-spacing: 0;
+}
+
+/* --------------------------------- pill ----------------------------------- */
+
+.session {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 3px 4px 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface);
+  font-size: 12px; font-weight: 600; color: var(--text-dim);
+  position: relative;
+}
+.session[hidden] { display: none; }
+.session__btn {
+  appearance: none; border: 0; background: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px;
+  font: inherit; color: inherit; padding: 0 8px 0 0;
+}
+.session__av {
+  width: 24px; height: 24px; border-radius: 50%; object-fit: cover;
+  background: var(--surface-3);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 10.5px; font-weight: 800; color: var(--text-dim);
+}
+.session__left { font-variant-numeric: tabular-nums; }
+.session.is-low { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+
+.session__menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 60;
+  width: 280px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 14px;
+  color: var(--text);
+  font-weight: 500;
+}
+.session__menu[hidden] { display: none; }
+.session__who { font-size: 14px; font-weight: 700; }
+.session__mail { font-size: 12px; color: var(--text-dim); word-break: break-all; }
+.session__until { font-size: 12.5px; color: var(--text-dim); margin: 8px 0 12px; line-height: 1.45; }
+.session__menu .btn { width: 100%; justify-content: center; margin-top: 6px; }
+.session__fine { font-size: 11.5px; color: var(--text-dim); margin-top: 10px; line-height: 1.45; }
+
+/* --------------------------------- login ---------------------------------- */
+
+.login {
+  max-width: 460px;
+  margin: 48px auto;
+  padding: 30px 28px 26px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
+}
+.login__marks { display: flex; justify-content: center; margin-bottom: 14px; }
+.login__marks img {
+  width: 46px; height: 46px; border-radius: 50%; object-fit: cover;
+  border: 3px solid var(--surface); box-shadow: var(--shadow-sm);
+  margin: 0 -7px;
+}
+.login__marks img:nth-child(2) { position: relative; z-index: 1; width: 54px; height: 54px; margin-top: -4px; }
+.login h2 { font-size: 19px; font-weight: 700; letter-spacing: -.02em; margin-bottom: 8px; }
+.login p { font-size: 13.5px; color: var(--text-dim); line-height: 1.55; margin-bottom: 10px; }
+.login .btn--primary { padding: 10px 22px; font-size: 14px; margin-top: 8px; }
+.login__msg {
+  margin: 0 0 14px; padding: 9px 12px; text-align: left;
+  border: 1px solid var(--border); border-left: 4px solid var(--warn);
+  border-radius: var(--radius); background: var(--warn-bg);
+  font-size: 13px; color: var(--text); line-height: 1.5;
+}
+.login__msg--error { border-left-color: var(--danger); background: var(--danger-bg); }
+.login__fine { font-size: 11.5px !important; margin-top: 14px; margin-bottom: 0 !important; }
+.login.is-busy .btn--primary { opacity: .7; pointer-events: none; }
+
+/* --------------------------------- toasts --------------------------------- */
+
+/* A warning toast (a save that needs checking, a login about to end), and the
+   one action a toast can carry ("Open in Lark", "Log in again"). */
+.toast--warn { --c: var(--warn); }
+.toast__act { margin-top: 8px; padding: 4px 10px; font-size: 12px; }

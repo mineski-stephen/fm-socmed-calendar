@@ -55,6 +55,11 @@ function buildSkeleton(y, mo) {
         aria-label="${escapeHtml(`${MONTH_ABBR[c.mo]} ${c.d}`)}">
         <div class="cell__head">
           <span class="cell__date">${c.d}</span>
+          ${c.out ? '' : `<button class="cell__add" data-act="new-post" data-key="${c.key}"
+              title="Add a post on this day" aria-label="Add a post on ${escapeHtml(`${MONTH_ABBR[c.mo]} ${c.d}`)}">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg></button>`}
           <span class="cell__total" data-total></span>
         </div>
         <div class="cell__chips" data-chips></div>

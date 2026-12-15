@@ -1,5 +1,5 @@
 /* ============================================================================
-   followers.js — the weekly follower count, from the workbook's second tab.
+   followers.js — the weekly follower count, from the Followers table in Lark.
 
    ---------------------------------------------------------------------------
    THE SHEET
@@ -37,11 +37,12 @@
    the same brand's reach on the same platform.
    ========================================================================== */
 
-import { FOLLOWERS_CSV_URL, bustUrl, PLATFORM_ORDER, MONTH_ABBR } from './config.js';
-import { parseCSV } from './csv.js';
+import { PLATFORM_ORDER, MONTH_ABBR } from './config.js';
 import { parseAnyDate, dateKeyOf, fmtShortDate } from './dates.js';
 import { normKey } from './utils.js';
 import { brandKeyOf, platformKeyOf, brandMeta } from './data.js';
+import { readTable } from './lark/store.js';
+import { clean, num, fromLarkDay } from './lark/base.js';
 
 /* --------------------------------- cells ---------------------------------- */
 
@@ -196,19 +197,33 @@ function normalise(rows) {
 
 const empty = () => ({ weeks: [], accounts: [], brands: new Map() });
 
+const COUNT_COLUMNS = ['Facebook', 'Instagram', 'X', 'TikTok', 'YouTube', 'LinkedIn'];
+
 /**
- * Fetch and normalise. Never throws: the follower sheet is a supporting
- * dataset, and a page that refused to show a month of planned posts because a
- * second tab was unreachable would be trading the important thing for the
- * incidental one. A failure yields no weeks, and every consumer treats that
- * as "not collected yet".
+ * Read the Followers table and normalise. Never throws: the follower counts
+ * support the calendar rather than gate it, and a page that refused to show a
+ * month of planned posts because a second table was unreachable would be
+ * trading the important thing for the incidental one. A failure yields no
+ * weeks, and every consumer treats that as "not collected yet".
+ *
+ * Lark rows are laid out the way the sheet's were - a header, then one row per
+ * account per week - so the parser above reads both the same way. Lark keeps
+ * no row order, so they are put back in date order, accounts in a fixed order
+ * within a week (which is what gives each account its colour).
  */
-export async function loadFollowers({ bust = false } = {}) {
-  const src = bust ? bustUrl(FOLLOWERS_CSV_URL) : FOLLOWERS_CSV_URL;
+export async function loadFollowers() {
   try {
-    const res = await fetch(src, { cache: 'no-store', credentials: 'omit' });
-    if (!res.ok) return empty();
-    return normalise(parseCSV(await res.text()));
+    const t = await readTable('followers');
+    if (t.missingTable) return empty();
+    const rows = t.records
+      .map((r) => {
+        const c = r.fields || {};
+        return [fromLarkDay(c.Date), clean(c.Account),
+          ...COUNT_COLUMNS.map((k) => { const n = num(c[k]); return n === null ? '' : String(n); })];
+      })
+      .filter((r) => r[0] && r[1])
+      .sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+    return normalise([['Date', 'Account', ...COUNT_COLUMNS], ...rows]);
   } catch {
     return empty();
   }

@@ -127,7 +127,7 @@ export function deliverablesHTML() {
           <p class="dtile__pace">${escapeHtml(pace + planPace)}</p>
           ${progressBar(c)}
           ${blurb ? `<p class="dtile__blurb">${escapeHtml(blurb)}</p>`
-                  : '<p class="dtile__blurb dtile__blurb--extra">In the tracker but not in the monthly plan.</p>'}
+                  : '<p class="dtile__blurb dtile__blurb--extra">On the calendar but not in the monthly plan.</p>'}
         </div>
       </div>`;
   }).join('');

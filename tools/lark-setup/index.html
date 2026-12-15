@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://lark-proxy.stephen-lin.workers.dev https://lark-proxy-dwiw.onrender.com; base-uri 'self'; form-action 'none'">
+<title>Lark setup — Social Media Calendar</title>
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/controls.css">
+<link rel="stylesheet" href="/tools/lark-setup/setup.css">
+</head>
+<body>
+<main class="setup">
+  <header class="setup__head">
+    <img src="/img/profile_funalomax.png" alt="" width="40" height="40">
+    <div>
+      <h1>Lark setup</h1>
+      <p>Builds the tables the Social Media Calendar reads from, in the
+         <b>Solaire Social Media Dashboard</b> Base, and imports the tracker data into them.
+         Every change is made as you, through your Lark login. Nothing is ever deleted
+         except empty rows Lark adds to a brand-new table.</p>
+    </div>
+  </header>
+
+  <section class="setup__card" id="login-card">
+    <h2>1. Log in</h2>
+    <p id="who">Checking your login&hellip;</p>
+    <p class="setup__problem" id="login-problem" hidden></p>
+    <div class="setup__actions">
+      <button class="btn btn--primary" id="btn-login" hidden>Log in with Lark</button>
+    </div>
+  </section>
+
+  <section class="setup__card">
+    <h2>2. Check the Base</h2>
+    <p>Reads every table and column and says what is missing. Changes nothing.</p>
+    <div class="setup__actions">
+      <button class="btn btn--primary" id="btn-check" disabled>Check</button>
+    </div>
+  </section>
+
+  <section class="setup__card">
+    <h2>3. Build the tables</h2>
+    <p>Creates the tables and columns that are missing. Columns that already exist are left as
+       they are. Renaming a table or a column, and adding options to an existing select, are done
+       by hand in Lark: the shared proxy passes only reads and POST requests.</p>
+    <div class="setup__actions">
+      <button class="btn btn--primary" id="btn-build" disabled>Build</button>
+    </div>
+  </section>
+
+  <section class="setup__card">
+    <h2>4. Import the data</h2>
+    <p>Adds the rows from the tracker workbooks. Rows already in Lark are matched and skipped,
+       so running it twice never duplicates anything. Every row is read back and compared.</p>
+    <div class="setup__actions">
+      <button class="btn btn--primary" id="btn-import" disabled>Import</button>
+      <button class="btn" id="btn-verify" disabled>Verify only</button>
+    </div>
+  </section>
+
+  <section class="setup__card setup__card--log">
+    <h2>Log</h2>
+    <pre id="log" aria-live="polite"></pre>
+  </section>
+</main>
+<script type="module" src="/tools/lark-setup/setup.js"></script>
+</body>
+</html>

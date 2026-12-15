@@ -6,53 +6,66 @@
    branching on a raw sheet string.
    ========================================================================== */
 
+/* ---------------------------------------------------------------------------
+   Lark. Everything the page shows is read from one Lark Base, as the person
+   who logged in, and every edit is written back to it the same way. No secret
+   lives in the page: the shared Lark proxy adds the app secret to the one call
+   that needs it (swapping the login code for a token) and to nothing else.
+
+   version: bump it with every change and add an entry to CHANGELOG.md (newest
+   first, same number). It is shown in the app bar.
+   ------------------------------------------------------------------------- */
+export const APP = { name: 'Social Media Calendar', key: 'fmcal', version: '2.0.0' };
+
+export const SERVICES = {
+  // The shared Lark proxy (ref/tech/lark-proxy): Cloudflare first, Render as the
+  // backup. This page's address must be in its ALLOWED_ORIGINS, and both must
+  // be in index.html's connect-src. `service`, `min` and `headers` are checked
+  // on every wake (GET /).
+  lark: {
+    urls: ['https://lark-proxy.stephen-lin.workers.dev', 'https://lark-proxy-dwiw.onrender.com'],
+    service: 'lark-cors-proxy', min: '2.0.0', headers: ['Authorization'],
+  },
+};
+
+// The Mineski Lark app shared by every tool. Every address the page is opened
+// from must be a Redirect URL on it: http://127.0.0.1:9128/ on this computer.
+export const LARK = {
+  appId: 'cli_aab0716138b8ded3',
+  scopes: 'bitable:app',
+  api: 'https://open.larksuite.com/open-apis',
+  authorize: 'https://accounts.larksuite.com/open-apis/authen/v1/authorize',
+  web: 'https://mineskiglobal.sg.larksuite.com',
+  tzOffsetMinutes: 480,      // the Base's dates are calendar days in Manila / Singapore time
+};
+
 /*
- * ARCHIVE. The tracker is no longer in use, so the page reads a frozen copy
- * of the sheet from data/ in this folder rather than the live Google Sheet.
- * Nothing on the page depends on Google any more except the post images,
- * which still load from Drive (see DRIVE_IMG) and fall back to the drawn
- * placeholders if Drive is unreachable.
- *
- * The snapshots were taken from this published workbook, kept here so they
- * can be re-taken if the sheet ever changes:
- *
- *   https://docs.google.com/spreadsheets/d/e/2PACX-1vTLlrInCG60oxH081OEj54HpMzXoMFo9OxtCqYR3V0ggfJvnNoUAVxO2_LTTvqwUamJu50HsWBPVtQg/pub?gid=1769957223&single=true&output=csv
- *   https://docs.google.com/spreadsheets/d/e/2PACX-1vTLlrInCG60oxH081OEj54HpMzXoMFo9OxtCqYR3V0ggfJvnNoUAVxO2_LTTvqwUamJu50HsWBPVtQg/pub?gid=398055717&single=true&output=csv
- *
- * To point the page back at a live sheet, put those URLs back below.
+ * The Base: "Solaire Social Media Dashboard". It lives in the wiki at
+ *   https://mineskiglobal.sg.larksuite.com/wiki/CzJ2w168Dip8yKkaev1lKEiYgac
+ * but Lark's API only accepts a Base's own token, not the wiki page's, so the
+ * links below use the Base token behind that page. Each table is found by its
+ * id; a table that has not been created yet has no id here and is looked up
+ * by name instead (see js/lark/tables.js).
  */
+export const BASE = {
+  app: 'HTgxbj68aaN6EaspXC0lldF0gFe',
+  wiki: 'https://mineskiglobal.sg.larksuite.com/wiki/CzJ2w168Dip8yKkaev1lKEiYgac',
+};
 
-/** The tracker: one row per post. */
-export const CSV_URL = 'data/tracker.csv';
+export const TABLES = {
+  posts: 'tbllO59zMeuIoKgp',       // Posts: one row per posting (the calendar)
+  followers: 'tblVU3nr1oOuDLQy',   // Followers: one row per account per reading
+  campaigns: 'tblvAvfEue4xKo9Q',   // Boost Campaigns: one row per boosting campaign
+  spend: 'tbltpA2JOa6XypyX',       // Boost Daily Spend: one row per campaign per day
+  ads: 'tblg7i2M2UEKTelv',         // Boosted Ads: one row per ad material (Meta Ads tracker)
+  paid: 'tblnMUST8xyYz1lF',        // Paid Ad Lines: Adspark cost vs billed, per ad
+  ledger: 'tblB85s5zSrfbgxL',      // GP Ledger: billings, costs and deductions, actual and forecast
+};
 
-/**
- * Second tab of the same workbook: a weekly follower count per account.
- *
- * One row per account per week, with the whole schedule pre-created - every
- * week from here to next March already exists with empty cells. So a row is
- * only a reading when it actually carries numbers; a blank row is a week
- * nobody has collected yet, not a week where everybody lost all their
- * followers. followers.js drops them.
- */
-export const FOLLOWERS_CSV_URL = 'data/followers.csv';
-
-/**
- * A URL with a cache-busting parameter added. Joins with `?` or `&` as the
- * URL needs - a local file path has no query string, and tacking `&_=` onto
- * `data/tracker.csv` would ask the server for a file that does not exist.
- */
-export const bustUrl = (url) => `${url}${url.includes('?') ? '&' : '?'}_=${Date.now()}`;
-
-/**
- * The editable sheet behind that CSV. The page is read-only by design, so the
- * app bar carries a way back to the place where the data is actually changed.
- */
-export const SHEET_URL =
-  'https://docs.google.com/spreadsheets/d/1L4t2KJTiqGpbkXegZUmaJEfNhB4_jT_3QpH9kSpQmA0/edit?usp=sharing';
-
+/* Theme, view and layout preferences (localStorage, one JSON object). */
 export const STORAGE_KEY = 'fmcal.v1';
 
-/** How often the page re-reads the sheet on its own. */
+/** How often the page reads Lark again on its own (the Auto box). */
 export const AUTO_REFRESH_MS = 60 * 1000;
 
 /**

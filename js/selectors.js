@@ -155,7 +155,8 @@ export function getByDay() {
       arr.sort((a, b) =>
         a.minuteOfDay - b.minuteOfDay ||
         a.brandKey.localeCompare(b.brandKey) ||
-        a.row - b.row);
+        a.seq - b.seq ||
+        a.id.localeCompare(b.id));
     }
     state._cache.byDay = m;
   }

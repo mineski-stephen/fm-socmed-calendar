@@ -1,0 +1,131 @@
+/* ============================================================================
+   finance.css — the Boosting & GP tab. Built from the Stats tab's cards,
+   charts and tables (stats.css), with the same type scale.
+   ========================================================================== */
+
+#view-finance {
+  --st-display: 32px;
+  --st-figure:  24px;
+  --st-title:   16px;
+  --st-body:    14px;
+  --st-meta:    12px;
+  --st-micro:   11px;
+}
+
+/* The filter bar narrows posts; nothing on this tab is a post. */
+:root[data-view="finance"] .filterbar { display: none; }
+
+.fin-section {
+  font-size: 13px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 22px 0 10px;
+}
+.fin-section:first-of-type { margin-top: 6px; }
+
+.fin-callout {
+  margin: 0 0 12px; padding: 10px 14px;
+  border: 1px solid var(--border); border-left: 4px solid var(--warn);
+  border-radius: var(--radius); background: var(--warn-bg);
+  font-size: 13px; color: var(--text); line-height: 1.5;
+}
+
+/* ------------------------------ KPI tiles --------------------------------- */
+
+.fkpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.fkpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px 15px;
+  box-shadow: var(--shadow-sm);
+  min-height: 108px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.fkpi.skel { border: 0; }
+.fkpi__label {
+  font-size: var(--st-meta); font-weight: 700; color: var(--text-dim);
+  letter-spacing: .02em;
+}
+.fkpi__label span { font-weight: 500; }
+.fkpi__value {
+  font-size: var(--st-display); font-weight: 800; letter-spacing: -.02em; line-height: 1.1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.fkpi__sub { font-size: var(--st-meta); color: var(--text-dim); line-height: 1.4; }
+.fkpi--good { border-top: 3px solid var(--st-posted); }
+.fkpi--good .fkpi__value { color: var(--st-posted); }
+
+/* ------------------------------- charts ----------------------------------- */
+
+.fin-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.fin-lark { padding: 4px 9px; font-size: 12px; flex: 0 0 auto; }
+
+.fin-key {
+  display: flex; flex-wrap: wrap; gap: 6px 16px;
+  margin: -2px 0 8px;
+  font-size: var(--st-meta); color: var(--text-dim);
+}
+.fin-key span { display: inline-flex; align-items: center; gap: 6px; }
+.fin-key i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.fin-key__dash { background: none !important; border-top: 2px dashed var(--text-dim); height: 0 !important; width: 16px !important; border-radius: 0 !important; }
+.fin-key__pale { background: var(--text-dim); opacity: .35; }
+
+.chart .fin-now { fill: var(--accent-soft); }
+.chart .t-now { fill: var(--accent); font-weight: 700; }
+.chart .fin-yr { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .fin-bar--future { opacity: .4; }
+
+.fin-none { font-size: var(--st-body); color: var(--text-dim); margin: 6px 0; }
+
+/* ------------------------------- tables ----------------------------------- */
+
+.fin-scroll { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.fin-table { font-size: 13px; }
+.fin-table th { white-space: nowrap; font-size: var(--st-meta); color: var(--text-dim); font-weight: 700; }
+.fin-table td, .fin-table th { text-align: right; padding: 8px 10px; }
+.fin-table .fin-l { text-align: left; }
+.fin-table td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-table td.fin-l { white-space: normal; min-width: 90px; }
+.fin-table .fin-strong { font-weight: 700; color: var(--text); }
+.fin-table .fin-final { color: var(--st-posted); }
+.fin-row--future td { color: var(--text-dim); }
+.fin-row--future .fin-final { color: var(--st-posted); opacity: .75; }
+.fin-row--current td { background: var(--accent-soft); }
+.fin-tag {
+  display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 99px;
+  background: var(--accent); color: var(--on-accent);
+  font-size: 10.5px; font-weight: 700; vertical-align: 1px;
+}
+.fin-nil { color: var(--text-faint); }
+.fin-note { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; line-height: 1.35; }
+.fin-dot {
+  display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--c); margin-right: 7px; vertical-align: 1px;
+}
+.fin-use {
+  display: inline-block; width: 46px; height: 6px; border-radius: 99px;
+  background: var(--surface-3); margin-right: 7px; vertical-align: 2px; overflow: hidden;
+}
+.fin-use i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.fin-status {
+  display: inline-block; padding: 2px 8px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 700;
+  background: var(--st-unknown-bg); color: var(--st-unknown);
+}
+.fin-status--completed { background: var(--st-posted-bg); color: var(--st-posted); }
+.fin-status--ongoing { background: var(--st-approval-bg); color: var(--st-approval); }
+.fin-status--paused { background: var(--st-needs-bg); color: var(--st-needs); }
+.fin-status--planned { background: var(--st-scheduled-bg); color: var(--st-scheduled); }
+
+.fin-sub { font-size: var(--st-meta); color: var(--text-dim); margin: 12px 0 4px; }
+.fin-rules { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px;
+  font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+.fin-rules b { color: var(--text); font-weight: 600; }
+.fin-rules--small { font-size: 12.5px; }
+.fin-warn { color: var(--warn); }

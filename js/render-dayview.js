@@ -139,6 +139,11 @@ function stripHeadHTML(key, posts, only = '') {
         <span class="strip__num">${parts.d}</span>
         <span class="strip__mon">${MONTH_ABBR[parts.mo]} ${parts.y}</span>
         <span class="strip__count">${n} post${n === 1 ? '' : 's'}</span>
+        <button class="strip__add" data-act="new-post" data-key="${key}"
+            title="Add a post on this day" aria-label="Add a post on this day">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg></button>
         ${posts.length ? `<button class="strip__zoom" data-act="expand-day" data-key="${key}"
             title="Examine this day's posts" aria-label="Examine this day's posts">
             <svg viewBox="0 0 24 24" aria-hidden="true">

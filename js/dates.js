@@ -155,7 +155,8 @@ export function parseSlashDate(s) {
  * Named form first: it is the unambiguous one, and the only one where the
  * month cannot be mistaken for the day.
  */
-export const parseAnyDate = (s) => parseSheetDate(s) || parseSlashDate(s);
+export const parseAnyDate = (s) =>
+  parseSheetDate(s) || parseSlashDate(s) || partsFromKey(String(s ?? '').trim());
 export const monthLabel = (y, mo) => `${MONTH_NAMES[mo]} ${y}`;
 export const dowName = (date) => DAY_NAMES[date.getDay()];
 

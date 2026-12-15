@@ -1,89 +1,89 @@
 /* ============================================================================
-   data.js — fetch, parse, normalise.
+   data.js — read the Posts table from Lark, and normalise.
 
    The rest of the app only ever sees the normalised Post shape produced here;
-   no render module touches a raw sheet string.
+   no render module touches a raw Lark cell.
    ========================================================================== */
 
 import {
-  CSV_URL, bustUrl, REQUIRED_COLUMNS, DRIVE_IMG, MAX_DRIVE_IMAGES,
+  DRIVE_IMG, MAX_DRIVE_IMAGES,
   BRAND_META, BRAND_FALLBACK, BRAND_ALIASES,
   PLATFORM_META, PLATFORM_FALLBACK, PLATFORM_ALIASES,
   TYPE_META, TYPE_FALLBACK, TYPE_ALIASES, EXT_HINTS,
   STATUS_META, STATUS_FALLBACK, STATUS_ALIASES,
   FB_REACTS, LI_REACTS, CAROUSEL_DEFAULT,
 } from './config.js';
-import { parseCSV, resolveColumns, rowsToRecords, findColumnByValue } from './csv.js';
 import {
-  parseSheetDate, parseSheetTime, makeLocalDate, dateKeyOf, monthKeyOf,
+  parseSheetTime, makeLocalDate, dateKeyOf, monthKeyOf, partsFromKey,
   fmtTime, fmtLongDate, fmtShortDate, fmtSlashDate, relativeLabel, dowName,
 } from './dates.js';
 import { slug, normKey, hash32, mulberry32, pickN } from './utils.js';
+import { readTable } from './lark/store.js';
+import { clean, names, fromLarkDay } from './lark/base.js';
+import { SPECS } from './lark/tables.js';
 
 export class DataError extends Error {
   constructor(message, kind) { super(message); this.name = 'DataError'; this.kind = kind; }
 }
 
 /**
- * Fetch the tracker CSV and return normalised posts plus a fingerprint of
- * the raw body, so a caller can tell "nothing changed" from "changed" without
- * diffing the records.
- * `bust` appends a cache-busting param: `cache: 'no-store'` only defeats the
- * BROWSER cache, while Google's edge keeps serving a cached copy for minutes.
+ * Read every post from Lark and return the normalised posts, a fingerprint of
+ * what Lark sent (so a refresh can tell "nothing changed" without diffing),
+ * and the table's column check and live select options for the editor.
  */
-export async function loadPosts({ bust = false } = {}) {
-  const url = bust ? bustUrl(CSV_URL) : CSV_URL;
-
-  let res;
-  try {
-    res = await fetch(url, { cache: 'no-store', credentials: 'omit' });
-  } catch (err) {
-    throw new DataError(
-      `Could not read ${CSV_URL}. The page has to be served over http to read it.`,
-      'network');
+export async function loadPosts({ onPage = null } = {}) {
+  const t = await readTable('posts', { onPage });
+  if (t.missingTable) {
+    throw new DataError('The Posts table isn\u2019t in the Base yet. Run the Lark setup first.', 'table');
   }
-  if (!res.ok) {
-    throw new DataError(
-      `${CSV_URL} answered HTTP ${res.status}. The file may have been moved or renamed.`,
-      'http');
+  const blocking = SPECS.posts.required.filter((n) => t.check.missing.includes(n) || t.check.retyped.includes(n));
+  if (blocking.length) {
+    throw new DataError(`The Posts table can\u2019t be read: ${t.check.problems.join(' ')}`, 'columns');
   }
-
-  const text = await res.text();
-  const rows = parseCSV(text);
-
-  if (!rows.length || rows[0].length < 2) {
-    throw new DataError(
-      `${CSV_URL} did not look like CSV. It may have been overwritten.`, 'shape');
-  }
-
-  const columns = resolveColumns(rows[0]);
-
-  /*
-   * The date column is the one the whole page hangs off, and it is the one
-   * most likely to lose its header: blank cell A1 in the sheet and Google's
-   * CSV export calls it "Column 1", which matches no alias. Rather than reject
-   * a sheet whose data is perfectly intact, look for the column that actually
-   * holds dates. Only the date is worth rescuing this way - it is the one
-   * field with a distinctive enough shape to identify by sight.
-   */
-  if (!('date' in columns)) {
-    const at = findColumnByValue(rows, (v) => !!parseSheetDate(v), {
-      skip: Object.values(columns),
-    });
-    if (at !== -1) columns.date = at;
-  }
-
-  const missing = REQUIRED_COLUMNS.filter((f) => !(f in columns));
-  if (missing.length) {
-    throw new DataError(
-      `The sheet is missing a required column (${missing.join(', ')}). Found: ` +
-      rows[0].filter(Boolean).join(', '), 'columns');
-  }
-
-  const records = rowsToRecords(rows, columns);
+  const posts = t.records.map(fromRecord).map(normalise).filter(Boolean);
+  const raw = JSON.stringify(t.records.map((r) => [r.record_id, r.fields]));
   return {
-    posts: records.map(normalise).filter(Boolean),
-    fingerprint: `${text.length}:${hash32(text)}`,
+    posts,
+    fingerprint: `${raw.length}:${hash32(raw)}`,
+    table: { id: t.id, check: t.check, fields: t.fields },
+  };
+}
+
+/** One Lark row as a Post (after a save, so the page shows what Lark stored). */
+export const postFromRecord = (r) => normalise(fromRecord(r));
+
+/** One Lark row in the shape normalise() reads. */
+function fromRecord(r) {
+  const c = r.fields || {};
+  const types = names(c['Type of Post']);
+  // A post can be several formats at once ("KOL/UGC Shares, Reels/Shorts").
+  // It is counted under KOL/UGC when that is one of them - the creator is the
+  // deliverable - and drawn as whichever format it is otherwise.
+  const kol = types.find((x) => typeKeyOf(x) === 'ugc');
+  const format = types.find((x) => typeKeyOf(x) !== 'ugc');
+  return {
+    recordId: r.record_id,
+    cells: c,
+    title: clean(c['Title']),
+    date: fromLarkDay(c['Posting Date']),
+    time: clean(c['Posting Time']),
+    deadline: fromLarkDay(c['Approval Deadline']),
+    brand: names(c['Brand'])[0] || '',
+    platform: names(c['Platform']).join(', '),
+    type: kol || format || '',
+    formatType: format || '',
+    types,
+    desc: clean(c['Description']),
+    owner: clean(c['Owner']),
+    status: names(c['Status'])[0] || '',
+    files: clean(c['Files']),
+    caption: clean(c['Caption']),
+    link: clean(c['Post Link']),
+    notes: clean(c['Notes']),
+    filesUrl: clean(c['Drive Link']),
+    driveList: clean(c['Drive Files']),
+    approvalDeck: c['Approval Deck'] === true,
+    source: names(c['Source'])[0] || '',
   };
 }
 
@@ -120,7 +120,7 @@ function platformKeysOf(raw) {
   return keys.length ? keys : ['unspecified'];
 }
 const typeKeyOf     = (raw) => lookupKey(raw, TYPE_ALIASES, TYPE_META);
-const statusKeyOf   = (raw) => lookupKey(raw, STATUS_ALIASES, STATUS_META);
+export const statusKeyOf = (raw) => lookupKey(raw, STATUS_ALIASES, STATUS_META);
 
 export const brandMeta    = (k) => BRAND_META[k] || BRAND_FALLBACK;
 export const platformMeta = (k) => PLATFORM_META[k] || PLATFORM_FALLBACK;
@@ -219,8 +219,8 @@ function driveImagesOf(listCell, filesUrl) {
 }
 
 function normalise(rec) {
-  const dp = parseSheetDate(rec.date);
-  if (!dp) return null;                   // a row with no readable date cannot be placed
+  const dp = partsFromKey(rec.date);
+  if (!dp) return null;                   // a row with no date cannot be placed
 
   const tp = parseSheetTime(rec.time);
   const date = makeLocalDate(dp, tp.h, tp.min);
@@ -241,7 +241,9 @@ function normalise(rec) {
   let typeKey = typeRaw ? (typeKeyOf(typeRaw) || 'unspecified') : 'unspecified';
   const inferred = (typeKey === 'unspecified') ? inferTypeFromFiles(rec.files) : null;
 
-  const tMeta = inferred ? TYPE_META[inferred] : typeMeta(typeKey);
+  // The creative is drawn as its format, so a KOL reel still plays like a reel.
+  const formatKey = rec.formatType ? (typeKeyOf(rec.formatType) || typeKey) : typeKey;
+  const tMeta = inferred ? TYPE_META[inferred] : typeMeta(formatKey);
   const mediaKind = tMeta ? tMeta.media : 'single';
 
   const caption = rec.caption || '';
@@ -251,11 +253,21 @@ function normalise(rec) {
   const links = postLinksOf(rec.link);
   const images = driveImagesOf(rec.driveList, filesUrl);
 
-  const deadlineParts = parseSheetDate(rec.deadline);
+  const deadlineParts = partsFromKey(rec.deadline);
 
   const post = {
-    id: `${dateKey}|${brandKey}|${rec._row}`,
-    row: rec._row,
+    // The Lark record id: stable across edits, so a post keeps its place in
+    // every Set and Map below even when its date or brand changes.
+    id: rec.recordId,
+    recordId: rec.recordId,
+    cells: rec.cells,
+    title: rec.title,
+    types: rec.types,
+    approvalDeck: rec.approvalDeck,
+    source: rec.source,
+    // Same-day, same-time posts keep the order they had in the tracker;
+    // posts added on the page (no tracker row) come after, by id.
+    seq: Number(rec.cells?.['Source Row']) || 1e9,
 
     dateParts: dp,
     date,

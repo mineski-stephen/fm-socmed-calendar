@@ -105,7 +105,7 @@ export const captionKey = (id, scope = '') => (scope ? `${scope}::${id}` : id);
 export function captionHTML(text, { clamp = false, id = '', sm = false } = {}) {
   const raw = String(text ?? '');
   if (!raw.trim()) {
-    return `<div class="cap cap--none${sm ? ' cap--sm' : ''}">No caption in the tracker</div>`;
+    return `<div class="cap cap--none${sm ? ' cap--sm' : ''}">No caption yet</div>`;
   }
 
   const body = tokenise(raw);
@@ -187,9 +187,9 @@ export function targetFor(post, platformKey = '') {
 
 /** Why this card cannot open the live post, in the words of the row. */
 const noLinkNote = (post, platformKey, pending) => (pending && platformKey
-  ? `Not live on ${platformMeta(platformKey).label} yet - the tracker has a link for `
+  ? `Not live on ${platformMeta(platformKey).label} yet: the post has a link for `
     + `${Object.keys(post.postLinks).map((k) => platformMeta(k).label).join(' and ')} only`
-  : 'No post link or asset link in the tracker');
+  : 'No post link or Drive link on this post yet');
 
 /**
  * Attributes for a page name or handle that links to the live post. Same
@@ -413,8 +413,8 @@ export const statusPill = (post) => {
 };
 
 const incompleteMark = (post) => post.incomplete
-  ? `<span class="warnmark" title="This row is missing its Platform or Type of Post ` +
-    `in the tracker">!</span>` : '';
+  ? `<span class="warnmark" title="This post is missing its Platform or Type of Post ` +
+    `in Lark">!</span>` : '';
 
 const linkBtn = (url, label) =>
   `<a class="linkbtn" href="${escapeHtml(url)}" target="_blank" ` +
@@ -477,7 +477,14 @@ export function postHeaderHTML(post, platformKey) {
         ${statusPill(post)}
         <span class="pcard__type">${escapeHtml(typeLabel)}</span>
       </span>
-      <span class="pcard__time">${escapeHtml(post.timeLabel)}</span>
+      <span class="pcard__time">${post.timeKnown ? escapeHtml(post.timeLabel) : 'No time'}</span>
+      <button class="pcard__edit" data-act="edit-post" data-post="${escapeHtml(post.id)}"
+              title="Edit this post" aria-label="Edit this post">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z M13.5 6.5l4 4" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
       <button class="pcard__zoom" data-act="spotlight" data-entry="${escapeHtml(key)}"
               title="Examine this post" aria-label="Examine this post">
         <svg viewBox="0 0 24 24" aria-hidden="true">

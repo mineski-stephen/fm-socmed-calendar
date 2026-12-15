@@ -1,0 +1,17 @@
+body { background: var(--bg, #f6f7f9); }
+.setup { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; display: grid; gap: 14px; }
+.setup__head { display: flex; gap: 14px; align-items: flex-start; }
+.setup__head img { border-radius: 50%; flex: none; }
+.setup__head h1 { margin: 0 0 4px; font-size: 22px; }
+.setup__head p { margin: 0; color: var(--ink-2, #555); line-height: 1.5; }
+.setup__card { background: var(--surface, #fff); border: 1px solid var(--line, #e3e5e8);
+  border-radius: 12px; padding: 16px 18px; }
+.setup__card h2 { margin: 0 0 6px; font-size: 15px; }
+.setup__card p { margin: 0 0 10px; color: var(--ink-2, #555); line-height: 1.5; }
+.setup__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.setup__problem { color: var(--danger, #b42318); }
+.setup__card--log pre { margin: 0; max-height: 520px; overflow: auto; white-space: pre-wrap;
+  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--ink, #222); }
+.setup__card--log .ok { color: var(--ok, #067647); }
+.setup__card--log .warn { color: var(--warn, #b54708); }
+.setup__card--log .err { color: var(--danger, #b42318); }

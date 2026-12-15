@@ -5,15 +5,39 @@
 import { STORAGE_KEY } from './config.js';
 import { todayKey, partsFromKey } from './dates.js';
 
+export const VIEWS = ['calendar', 'day', 'table', 'stats', 'finance'];
+
+/* The Table view's choices. */
+export const TABLE_GROUPS = ['none', 'month', 'week', 'day', 'brand', 'platform', 'type', 'status', 'owner'];
+export const TABLE_SORTS = ['date', 'title', 'brand', 'platform', 'type', 'status', 'owner', 'deadline'];
+
 export const state = {
-  status: 'loading',          // loading | ready | error
+  status: 'loading',          // login | loading | ready | error
   error: null,
+
+  /*
+   * The login. `message` is what the login screen says (why it is showing:
+   * the session ended, someone logged out, a login was cancelled); `user` is
+   * the cached profile from js/session.js.
+   */
+  auth: { live: false, message: '', messageKind: 'warn', user: null, busy: false },
+
+  /*
+   * What the page knows about each Lark table it read: its id and the result
+   * of the column check (missing or retyped columns, live select options).
+   * The editor reads the options from here and switches off what a problem
+   * blocks.
+   */
+  lark: { posts: null },
+
+  /* The Boosting & GP tab: read from Lark the first time the tab is opened. */
+  finance: { status: 'idle', rows: null, ids: {}, problems: [], failed: [], fingerprint: '', loadedAt: 0, message: '' },
 
   posts: [],
   facets: null,
-  // Weekly follower counts from the workbook's second tab. Null until the
-  // first read; an unreachable tab leaves it with no weeks, never an error -
-  // it supports the tracker rather than gating it.
+  // Weekly follower counts from the Followers table. Null until the first
+  // read; an unreadable table leaves it with no weeks, never an error - it
+  // supports the calendar rather than gating it.
   followers: null,
   /*
    * Which accounts each follower chart is showing, keyed by platform, since
@@ -28,12 +52,19 @@ export const state = {
    * narrows POSTS, and these controls are the only ones for these charts.
    */
   followerAccounts: new Map(),
-  fingerprint: '',        // hash of the raw CSV, to spot a no-op refresh
+  fingerprint: '',        // hash of what Lark sent, to spot a no-op refresh
   syncedAt: 0,
   refreshing: false,
   autoRefresh: true,          // the minute poll; persisted, on by default
 
-  view: 'calendar',           // calendar | day | stats
+  view: 'calendar',           // calendar | day | table | stats | finance
+
+  /*
+   * The Table view: how rows are grouped and sorted, whether it follows the
+   * month picker or lists every month, and the search box. `closed` holds the
+   * groups someone folded away (by group key), for this visit only.
+   */
+  table: { group: 'week', sort: 'date', dir: 1, range: 'month', q: '', closed: new Set() },
   mode: 'layout',             // simple | layout
   themePref: 'system',        // system | light | dark
   theme: 'light',             // resolved; mirrored to <html data-theme>
@@ -114,8 +145,15 @@ export function loadPrefs() {
   if (saved && typeof saved === 'object') {
     if (['system', 'light', 'dark'].includes(saved.themePref)) state.themePref = saved.themePref;
     if (['simple', 'layout'].includes(saved.mode)) state.mode = saved.mode;
-    if (['calendar', 'day', 'stats'].includes(saved.view)) state.view = saved.view;
+    if (VIEWS.includes(saved.view)) state.view = saved.view;
     if (typeof saved.autoRefresh === 'boolean') state.autoRefresh = saved.autoRefresh;
+    const t = saved.table;
+    if (t && typeof t === 'object') {
+      if (TABLE_GROUPS.includes(t.group)) state.table.group = t.group;
+      if (TABLE_SORTS.includes(t.sort)) state.table.sort = t.sort;
+      if (t.dir === 1 || t.dir === -1) state.table.dir = t.dir;
+      if (['month', 'all'].includes(t.range)) state.table.range = t.range;
+    }
   }
   // A hash deep link is an explicit intent, so it outranks what was persisted.
   applyHash();
@@ -126,6 +164,7 @@ export function savePrefs() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       themePref: state.themePref, mode: state.mode, view: state.view,
       autoRefresh: state.autoRefresh,
+      table: { group: state.table.group, sort: state.table.sort, dir: state.table.dir, range: state.table.range },
     }));
   } catch { /* private mode, quota, blocked storage — never fatal */ }
 }
@@ -139,7 +178,7 @@ export function applyHash() {
   const q = new URLSearchParams(raw);
 
   const v = q.get('v');
-  if (['calendar', 'day', 'stats'].includes(v)) state.view = v;
+  if (VIEWS.includes(v)) state.view = v;
 
   const mode = q.get('l');
   if (['simple', 'layout'].includes(mode)) state.mode = mode;

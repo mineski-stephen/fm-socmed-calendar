@@ -1,9 +1,11 @@
 /* ============================================================================
-   render-shell.js — app bar sync label, filter bar, loading/error panels,
-   toasts. Everything outside the three views.
+   render-shell.js — app bar (sync label, session pill), filter bar, the
+   login screen, loading/error panels, toasts. Everything outside the views.
    ========================================================================== */
 
-import { CSV_URL, PLATFORM_ORDER, TYPE_ORDER, STATUS_ORDER } from './config.js';
+import { APP, PLATFORM_ORDER, TYPE_ORDER, STATUS_ORDER } from './config.js';
+import { describe } from './lark/errors.js';
+import { msLeft, endsAt, leftLabel, LOW_AT_MS } from './lark/auth.js';
 import { escapeHtml, orderedEntries } from './utils.js';
 import { sinceLabel, todayKey } from './dates.js';
 import { state, hasActiveFilters, FILTER_FIELDS } from './state.js';
@@ -17,6 +19,14 @@ const $id = (id) => document.getElementById(id);
 export function syncShell() {
   document.documentElement.dataset.view = state.view;
   document.documentElement.dataset.mode = state.mode;
+  document.documentElement.dataset.auth = state.auth.live ? 'in' : 'out';
+
+  const ver = $id('appVersion');
+  if (ver && !ver.textContent) {
+    ver.textContent = `v${APP.version}`;
+    ver.title = `${APP.name} version ${APP.version}`;
+  }
+  renderSession();
 
   document.querySelectorAll('.tab').forEach((el) => {
     el.setAttribute('aria-selected', String(el.dataset.view === state.view));
@@ -39,13 +49,14 @@ export function syncSyncLabel() {
   const btn = $id('btn-refresh');
   if (!el) return;
 
-  if (state.status === 'loading') { el.textContent = 'Loading the tracker\u2026'; return; }
-  if (state.status === 'error') { el.textContent = 'Could not load the tracker'; return; }
+  if (state.status === 'login') { el.textContent = 'Log in with Lark to see the calendar'; return; }
+  if (state.status === 'loading') { el.textContent = 'Reading the Posts table in Lark\u2026'; return; }
+  if (state.status === 'error') { el.textContent = 'Couldn\u2019t read the Posts table'; return; }
 
-  // The page re-reads the sheet every minute on its own, so this line is a
+  // The page reads Lark again every minute on its own, so this line is a
   // reassurance that it is current rather than a warning that it is not.
   el.innerHTML = state.refreshing
-    ? 'Checking the sheet\u2026'
+    ? 'Checking Lark\u2026'
     : `<b>${countPosts(state.posts)}</b> posts \u00b7 synced ${escapeHtml(sinceLabel(state.syncedAt))}`;
 
   if (btn) {
@@ -54,7 +65,7 @@ export function syncSyncLabel() {
   }
 
   // A red dot while a read is in flight, including the silent minute poll, so
-  // there is always a visible sign that the page is talking to the sheet.
+  // there is always a visible sign that the page is talking to Lark.
   const dot = document.getElementById('refresh-dot');
   if (dot) dot.hidden = !state.refreshing;
 
@@ -233,7 +244,7 @@ export function maybeShowMockNotice() {
         <circle cx="12" cy="16.4" r="1.2" fill="currentColor"/>
       </svg>
       <h2 class="modal__title" id="mocknote-title">This is a mock-up</h2>
-      <p class="modal__body">Everything past this point is a preview built from the tracker,
+      <p class="modal__body">Everything past this point is a preview built from the Posts table in Lark,
         not a proof of the finished posting.</p>
       <ul class="modal__list">
         <li><b>The engagement figures are invented.</b> Likes, comments and views are generated
@@ -380,6 +391,8 @@ export function renderStatus() {
   if (state.status === 'ready') { pane.hidden = true; pane.innerHTML = ''; return; }
   pane.hidden = false;
 
+  if (state.status === 'login') { pane.innerHTML = loginHTML(); return; }
+
   if (state.status === 'loading') {
     pane.innerHTML = `<div class="skelbar skel"></div>
       <div class="skelcal">${'<div class="skel"></div>'.repeat(35)}</div>`;
@@ -387,18 +400,72 @@ export function renderStatus() {
   }
 
   const err = state.error;
+  const text = err?.kind ? err.message : describe(err, { table: 'Posts' });
   pane.innerHTML = `<div class="statepanel statepanel--error">
-      <h2>The tracker could not be loaded</h2>
-      <p>${escapeHtml(err?.message || 'Something went wrong while reading the data.')}</p>
-      <p>This is an archive: the page reads a saved copy of the tracker from
-         <code>data/tracker.csv</code> in its own folder. Check that file is still there,
-         and that the page is being served over http rather than opened from disk.</p>
+      <h2>The calendar couldn\u2019t read the Posts table</h2>
+      <p>${escapeHtml(text || 'Something went wrong while reading Lark.')}</p>
+      <p>The calendar reads the <b>Solaire Social Media Dashboard</b> Base in Lark, as you.
+         If this keeps happening, check that your Lark account can open the Base.</p>
       <div class="statepanel__actions">
         <button class="btn btn--primary" data-act="refresh">Try again</button>
-        <a class="btn" href="${CSV_URL}" target="_blank" rel="noopener noreferrer">
-          Open the CSV directly</a>
+        <button class="btn" data-act="open-lark" data-table="posts">Open the Base in Lark \u2197</button>
       </div>
-      <span class="statepanel__url">${escapeHtml(CSV_URL)}</span>
+    </div>`;
+}
+
+/* ------------------------------ login screen ------------------------------ */
+
+function loginHTML() {
+  const a = state.auth;
+  const msg = a.message
+    ? `<p class="login__msg${a.messageKind === 'error' ? ' login__msg--error' : ''}" role="status">${escapeHtml(a.message)}</p>` : '';
+  return `<div class="login${a.busy ? ' is-busy' : ''}">
+      <div class="login__marks">
+        <img src="img/profile_funalomax_studios.jpg" alt="">
+        <img src="img/profile_funalomax.png" alt="">
+        <img src="img/profile_solaire_online.jpg" alt="">
+      </div>
+      ${msg}
+      <h2>Log in to the Social Media Calendar</h2>
+      <p>The calendar reads and edits the <b>Solaire Social Media Dashboard</b> Base in Lark,
+         so it needs you to log in with your Lark account first.</p>
+      <button class="btn btn--primary" data-act="login">${a.busy ? 'Opening Lark\u2026' : 'Log in with Lark'}</button>
+      <p class="login__fine">You\u2019ll stay logged in for about 2 hours. One login covers every Mineski
+         tool in this browser, and closing the tab doesn\u2019t log you out.</p>
+    </div>`;
+}
+
+/* ------------------------------ session pill ------------------------------ */
+
+let menuOpen = false;
+export const sessionMenuOpen = () => menuOpen;
+export function toggleSessionMenu(open = !menuOpen) { menuOpen = open; renderSession(); }
+
+export function renderSession() {
+  const el = $id('session');
+  if (!el) return;
+  if (!state.auth.live) { el.hidden = true; el.innerHTML = ''; menuOpen = false; return; }
+  const left = msLeft();
+  const u = state.auth.user || {};
+  const initials = (u.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  const until = endsAt() ? new Date(endsAt()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+  el.hidden = false;
+  el.classList.toggle('is-low', left < LOW_AT_MS);
+  el.innerHTML = `<button type="button" class="session__btn" data-act="session-menu" aria-expanded="${menuOpen}"
+        title="Logged in${u.name ? ` as ${escapeHtml(u.name)}` : ''} until ${escapeHtml(until)}">
+      ${u.avatar
+        ? `<img class="session__av" src="${escapeHtml(u.avatar)}" alt="" referrerpolicy="no-referrer">`
+        : `<span class="session__av">${escapeHtml(initials)}</span>`}
+      <span class="session__left">${escapeHtml(leftLabel(left))}</span>
+    </button>
+    <div class="session__menu" ${menuOpen ? '' : 'hidden'}>
+      <div class="session__who">${escapeHtml(u.name || 'Logged in')}</div>
+      ${u.email ? `<div class="session__mail">${escapeHtml(u.email)}</div>` : ''}
+      <p class="session__until">Logged in until ${escapeHtml(until)} \u00b7 ${escapeHtml(leftLabel(left))} left.</p>
+      <button type="button" class="btn" data-act="login">Log in again</button>
+      <button type="button" class="btn" data-act="logout">Log out</button>
+      <p class="session__fine">Log out ends your login in every Mineski tool in this browser.
+         You stay logged in to Lark itself.</p>
     </div>`;
 }
 
@@ -409,25 +476,29 @@ export function renderStatus() {
  * good calendar because one re-fetch failed would be strictly worse than
  * showing slightly stale data with a warning.
  */
-export function toast(title, msg, kind = 'error', ms = 7000) {
+export function toast(title, msg, kind = 'error', ms = 7000, { action = null } = {}) {
   const host = $id('toasts');
-  if (!host) return;
+  if (!host) return () => {};
 
   const el = document.createElement('div');
   el.className = `toast toast--${kind}`;
   el.innerHTML = `<div class="toast__body">
       <div class="toast__title">${escapeHtml(title)}</div>
       ${msg ? `<div class="toast__msg">${escapeHtml(msg)}</div>` : ''}
+      ${action ? `<button type="button" class="btn toast__act">${escapeHtml(action.label)}</button>` : ''}
     </div>
     <button class="toast__x" aria-label="Dismiss">\u2715</button>`;
   host.appendChild(el);
 
-  // The only element in the app with its own listener rather than a data-act:
-  // it owns a reference to this specific toast, so delegation would buy
-  // nothing and the attribute would imply a handler that does not exist.
+  // The only elements in the app with their own listeners rather than a
+  // data-act: they own a reference to this specific toast, so delegation
+  // would buy nothing and the attribute would imply a handler that does not
+  // exist. ms = 0 keeps the toast until it is dismissed.
   const kill = () => el.remove();
   el.querySelector('.toast__x').addEventListener('click', kill);
+  if (action) el.querySelector('.toast__act').addEventListener('click', () => { kill(); action.run(); });
   if (ms) setTimeout(kill, ms);
+  return kill;
 }
 
 /**

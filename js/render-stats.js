@@ -108,7 +108,7 @@ export function renderStats(container) {
       followersHTML(), true),
 
     card('Content readiness',
-      'What the tracker still needs filled in for the posts in view',
+      'What the Posts table still needs filled in for the posts in view',
       readinessHTML(s), true),
   ];
 

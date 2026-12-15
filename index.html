@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<!-- Where this page may send anything: itself and the two Lark proxies. The
+     Lark login token can therefore never leave for another address. Images
+     may come from anywhere over https (Drive previews, Lark avatars). -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://lark-proxy.stephen-lin.workers.dev https://lark-proxy-dwiw.onrender.com; frame-src 'none'; object-src 'none'; base-uri 'self'">
 <title>Social Media Calendar — FUNalo MAX</title>
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="img/profile_funalomax.png">
@@ -33,6 +39,10 @@
 <link rel="stylesheet" href="css/stats.css">
 <link rel="stylesheet" href="css/lightbox.css">
 <link rel="stylesheet" href="css/states.css">
+<link rel="stylesheet" href="css/auth.css">
+<link rel="stylesheet" href="css/editor.css">
+<link rel="stylesheet" href="css/finance.css">
+<link rel="stylesheet" href="css/table.css">
 </head>
 <body>
 
@@ -50,7 +60,7 @@
     <img class="loader__mark loader__mark--lead" style="--i:0" src="img/profile_funalomax.png" alt="">
     <img class="loader__mark" style="--i:1"  src="img/profile_solaire_online.jpg" alt="">
   </div>
-  <p class="loader__label">Loading the tracker&hellip;</p>
+  <p class="loader__label">Loading&hellip;</p>
   <div class="loader__bar"><i></i></div>
 </div>
 
@@ -58,15 +68,22 @@
   <div class="appbar__brand">
     <img class="appbar__logo" src="img/profile_funalomax.png" alt="">
     <div class="appbar__titles">
-      <h1 class="appbar__title">Social Media Calendar</h1>
+      <h1 class="appbar__title">Social Media Calendar<span class="brand-ver" id="appVersion"></span></h1>
       <p class="appbar__sync" id="sync-label">Loading&hellip;</p>
     </div>
   </div>
 
   <div class="appbar__actions">
-    <div class="refresh">
+    <button class="btn btn--primary" data-act="new-post" data-needs-auth title="Add a post to the Posts table in Lark">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+      <span class="btn__label">New post</span>
+    </button>
+
+    <div class="refresh" data-needs-auth>
       <button class="btn btn--icon" id="btn-refresh" data-act="refresh"
-              title="Re-read the sheet now (R)" aria-label="Refresh data">
+              title="Read Lark again now (R)" aria-label="Refresh data">
         <svg class="icon icon--spin-target" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20 11a8 8 0 1 0-.6 3" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round"/>
@@ -77,25 +94,24 @@
         <span class="refresh-dot" id="refresh-dot" hidden></span>
       </button>
 
-      <label class="autochk" title="Re-read the sheet every minute">
+      <label class="autochk" title="Read Lark again every minute">
         <input type="checkbox" id="chk-auto" data-act="toggle-auto" checked>
         <span class="autochk__box" aria-hidden="true"></span>
         <span class="autochk__label">Auto</span>
       </label>
     </div>
 
-    <!-- The page is read-only by design, so this is the way back to the place
-         the data is actually edited. href is filled in by js/main.js from
-         SHEET_URL, so the address lives in exactly one file. -->
-    <a class="btn btn--icon" id="btn-sheet" href="#" target="_blank" rel="noopener noreferrer"
-       title="Open the tracker sheet in a new tab">
+    <!-- The Base itself, for anything easier done in Lark. href is filled in
+         by js/main.js from BASE in config.js, so the address lives in one file. -->
+    <a class="btn btn--icon" id="btn-lark" href="#" target="_blank" rel="noopener noreferrer"
+       data-needs-auth title="Open the Solaire Social Media Dashboard Base in Lark">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
         <rect x="3.5" y="3.5" width="17" height="17" rx="2.2" fill="none"
               stroke="currentColor" stroke-width="1.9"/>
         <path d="M3.5 9.2h17M3.5 14.8h17M9.6 3.5v17M15.2 3.5v17" stroke="currentColor"
               stroke-width="1.5"/>
       </svg>
-      <span class="btn__label">Sheet</span>
+      <span class="btn__label">Open in Lark</span>
     </a>
 
     <div class="seg" role="group" aria-label="Post rendering mode">
@@ -126,13 +142,18 @@
         </svg>
       </button>
     </div>
+
+    <!-- Who is logged in and for how long; drawn by js/render-shell.js. -->
+    <div class="session" id="session" hidden></div>
   </div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Views">
   <button class="tab" role="tab" data-act="set-view" data-view="calendar">Calendar</button>
   <button class="tab" role="tab" data-act="set-view" data-view="day">Day view</button>
+  <button class="tab" role="tab" data-act="set-view" data-view="table">Table</button>
   <button class="tab" role="tab" data-act="set-view" data-view="stats">Stats</button>
+  <button class="tab" role="tab" data-act="set-view" data-view="finance">Boosting &amp; GP</button>
 </nav>
 
 <div class="filterbar" id="filterbar" hidden></div>
@@ -140,7 +161,9 @@
 <main class="main" id="main">
   <section class="view" id="view-calendar" role="tabpanel" aria-label="Calendar"></section>
   <section class="view" id="view-day" role="tabpanel" aria-label="Day view"></section>
+  <section class="view" id="view-table" role="tabpanel" aria-label="Table"></section>
   <section class="view" id="view-stats" role="tabpanel" aria-label="Stats"></section>
+  <section class="view" id="view-finance" role="tabpanel" aria-label="Boosting and GP"></section>
   <div class="statuspane" id="statuspane" hidden></div>
 </main>
 
@@ -155,59 +178,14 @@
 <noscript>
   <div class="bootmsg">
     <h2>JavaScript is required</h2>
-    <p>This page builds the calendar in the browser from a live Google Sheet, so it needs
-       JavaScript enabled.</p>
+    <p>This page logs you in with Lark and builds the calendar in the browser from the
+       Solaire Social Media Dashboard Base, so it needs JavaScript enabled.</p>
   </div>
 </noscript>
 
-<!--
-  Boot guard - deliberately a CLASSIC inline script, not a module.
-
-  Browsers refuse to load ES modules over file://, so js/main.js would never
-  run and the page would sit blank forever. This runs regardless, explains what
-  went wrong, and also acts as a watchdog if the modules fail for any other
-  reason (a missing file, a bad deploy, a blocked script).
--->
-<script>
-(function () {
-  var served = location.protocol === 'http:' || location.protocol === 'https:';
-
-  function panel(html) {
-    document.documentElement.setAttribute('data-boot-error', '1');
-    var d = document.createElement('div');
-    d.className = 'bootmsg';
-    d.innerHTML = html;
-    document.body.appendChild(d);
-  }
-
-  var SERVE_FIX =
-    '<p>Run a small local server from this folder instead:</p>' +
-    '<pre>python -m http.server 8000</pre>' +
-    '<p>then open <a href="http://localhost:8000">http://localhost:8000</a>. ' +
-    'Any real host - GitHub Pages, Netlify, an internal server - works too.</p>';
-
-  if (!served) {
-    panel(
-      '<h2>This page needs to be served over HTTP</h2>' +
-      '<p>It is open as <code>' + location.protocol + '</code> rather than from a web ' +
-      'server. Two things break in that mode: the browser blocks ES modules, and ' +
-      'Google refuses the cross-origin request for the sheet because the page has no ' +
-      'real origin.</p>' + SERVE_FIX);
-    return;
-  }
-
-  // Watchdog: if boot() never runs, say so instead of showing "Loading..." forever.
-  window.setTimeout(function () {
-    if (window.__fmcalBooted) return;
-    panel(
-      '<h2>The page did not finish loading</h2>' +
-      '<p>The scripts under <code>js/</code> did not start. That usually means a file ' +
-      'is missing or was not uploaded - open the browser console to see which one.</p>' +
-      '<p>If you just edited the files, force a reload with ' +
-      '<code>Ctrl</code>+<code>Shift</code>+<code>R</code> to clear the cached copy.</p>');
-  }, 8000);
-})();
-</script>
+<!-- Boot guard: a classic script (not a module), so it still runs where
+     modules can't, and says what went wrong instead of a blank page. -->
+<script src="js/boot-guard.js"></script>
 
 <script type="module" src="js/main.js"></script>
 </body>
