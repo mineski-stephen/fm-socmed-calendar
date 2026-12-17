@@ -40,6 +40,54 @@
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }
 
+/* ---------------------------- settings menu ----------------------------- */
+
+/* The gear: Open in Lark, Simple / Layout and the theme, out of the way. */
+.settings { position: relative; }
+.settings__btn[aria-expanded="true"] { background: var(--surface-2); border-color: var(--accent); }
+.settings__menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 60;
+  width: 260px;
+  display: grid; gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 14px;
+  color: var(--text);
+}
+.settings__menu[hidden] { display: none; }
+.settings__lark { justify-content: center; }
+.settings__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.settings__label { font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
+
+/* ---------------------------- month picker ------------------------------ */
+
+/* One month for every tab, next to the title: the arrows step a month, the
+   month itself opens a list of every month with posts or in the contract. */
+.monthnav { display: flex; align-items: center; gap: 6px; margin-left: 10px; }
+.monthnav .btn--sq { font-size: 16px; line-height: 1; padding: 6px 10px; }
+.monthnav__pick {
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 158px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 14px; font-weight: 700; letter-spacing: -.005em;
+  color: var(--text);
+  cursor: pointer;
+}
+.monthnav__pick:hover { background: var(--surface-2); }
+.monthnav__pick:focus-within { box-shadow: var(--ring); border-color: var(--accent); }
+.monthnav__caret { width: 15px; height: 15px; color: var(--text-dim); flex: 0 0 auto; }
+.monthnav__sel {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; cursor: pointer;
+  font: inherit; font-size: 14px;
+}
+
 /* ------------------------------- tabs ----------------------------------- */
 
 .tabs {
@@ -134,10 +182,13 @@
 @media (max-width: 720px) {
   .appbar { padding: 8px 14px; gap: 10px; }
   .appbar__actions { gap: 7px; width: 100%; }
+  .monthnav { width: 100%; margin-left: 0; }
+  .monthnav__pick { flex: 1; }
   .tabs { padding: 0 14px; top: auto; position: static; }
   .filterbar { padding: 9px 14px; position: static; gap: 8px; }
   .main { padding: 14px 14px 56px; }
   .btn__label { display: none; }
+  .settings__menu .btn__label { display: inline; }   /* the menu has the room */
 
   /* Four chip groups eat most of a phone screen and squeeze the day strips
      down to nothing, so they collapse behind a toggle by default. */

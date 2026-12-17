@@ -105,11 +105,13 @@ Each table is found by its id; the page checks every table's columns each time i
 | Boost Daily Spend | one campaign on one day | Boosting & GP |
 | Boosted Ads | one ad in the Meta Ads tracker | Boosting & GP |
 | Paid Ad Lines | one ad bought through Adspark: its cost and what was billed | Boosting & GP |
-| GP Ledger | one billing, cost or deduction, Actual or Forecast | Boosting & GP |
+| GP Ledger | one billing, cost or deduction, Actual or Forecast | Boosting & GP, Mancom |
+| Contract Lines | one line of the COC cost estimate: Qty, Freq, Rate, ASF %, Discount %, From and To | Mancom |
+| Account Health | one flag, restriction or suspension of a page, with its date | Mancom |
 
 The Posts and Followers tables are read when the page opens and again every minute while
-**Auto** is ticked (and on **Refresh** or `R`). The five finance tables are read the first
-time the Boosting & GP tab is opened, and refreshed with the rest from then on.
+**Auto** is ticked (and on **Refresh** or `R`). The seven finance tables are read the first
+time the Boosting & GP or Mancom tab is opened, and refreshed with the rest from then on.
 
 ### Where it came from
 
@@ -381,12 +383,11 @@ no longer needs anyone to do anything.
 
 | Control | What it does |
 |---|---|
+| **Month** | The month every tab shows. The arrows step a month; a click on the month opens a list of every month with posts or in the contract; **Today** goes to this month (and today, in the Day view) |
 | **New post** | Opens an empty record card. The post is added to the Posts table when you press **Add post** |
 | **Refresh** | Reads Lark again without reloading the page. Shortcut: `R`. A red dot on the button shows while a read is in flight |
 | **Auto** | Ticked by default; reads Lark again every minute. Untick to hold the data still. The choice is remembered |
-| **Open in Lark** | Opens the Base in Lark in a new tab, for anything easier done there |
-| **Simple / Layout** | Switches how posts are drawn (see below) |
-| **Theme** | Light, match-system, or dark |
+| **Settings** (the gear) | A small panel: **Open in Lark** opens the Base in Lark in a new tab, for anything easier done there; **Posts** switches between Simple and Layout (see below); **Theme** is light, match-system or dark. A click outside it or `Esc` closes it |
 | **The pill** | Your photo and the time left on your login; its menu has **Log in again** and **Log out** |
 
 The line under the title shows the post count and how long ago the data was read. The
@@ -811,7 +812,8 @@ yet*.
   at the bottom either way.
 - **Search** matches the title, description, caption, notes, owner, files, brand, platform,
   type, status and source, every word you type.
-- **Show** *The month picked* (with the month arrows) or *Every month*.
+- **Show** *The month picked* (in the header) or *Every month*. Picking a month in the header
+  while it shows every month switches it back to that month.
 - The **filter bar** applies here as everywhere else.
 - A late post (its date has passed without it being marked Posted) has its date in red.
 
@@ -932,7 +934,50 @@ spread evenly over its dates); every campaign with its use of budget; the Meta a
 charged against what was billed to the client).
 
 The finance tables are edited in Lark itself: each card has an **Open in Lark** link to its
-table. **Refresh** picks up the changes.
+table. **Refresh** picks up the changes. The weeks of the month picked in the header are
+marked in the week-by-week table.
+
+### Mancom
+
+The Mancom deck (the management report) page by page, worked out from the Base for the month
+picked in the header. Nothing in it is typed in by hand: it reads the Posts, Contract Lines,
+GP Ledger, Boosted Ads and Account Health tables.
+
+- **Account health.** The events logged in the Account Health table (page, platform, what
+  happened, when it was resolved), and the Meta ad review record from Boosted Ads by month:
+  flagged, pushed through and flagged, rejected, and how the appeals went, with the list of
+  those ads underneath.
+- **Deliverables for the month** (the deck's December FTM page). The plan for the month, what
+  was delivered period by period, % delivered, what is planned but not posted yet, the variance
+  for the month and for the contract.
+- **Total contract deliverables** (the deck's variances page). Budgeted, actual and variance
+  for every month of the contract, totals, variance as of the day the report stands on, and
+  the same at contract rates: unit rate, budgeted, consumed and pending amounts.
+- **Budget consumption.** The contract budget (cost, ASF, less discount) with and without the
+  paid media lines, against what was billed each month, remaining and % used, and by section.
+- **Gross profit, month by month**, from the GP Ledger, as on the Boosting & GP tab.
+
+The rules, also spelled out at the bottom of the tab:
+
+- **A deliverable** is a post marked Posted in the Posts table, once (a crosspost too), in the
+  line its type belongs to (`MANCOM.buckets` in `js/config.js`): Static Post to Static;
+  Reels/Shorts and Dynamic/Moving to Reels / Motion; Album/Carousels to Carousel; a post tagged
+  KOL/UGC Shares to KOL / UGC, whatever its format.
+- **The plan** is the Qty of each deliverable line in Contract Lines, every month from its From
+  to its To. A reallocation is an edit there: end the old line (To) and add the new one (From),
+  so the months before keep their plan.
+- **Consumed amount** is each delivered post at its line's Rate, for the section its brand is
+  charged to (`MANCOM.brandSection`).
+- **The budget** is Qty × Freq × Rate for every contract line, plus its ASF, less its discount.
+  *Without paid media* leaves out the lines ticked Paid Media.
+- **Billed** is the GP Ledger's actual billing (ASF in, discount out), split back into cost,
+  ASF and discount at the rates of the section it is billed under (`MANCOM.billingSection`).
+- **Periods.** A month the deck splits by date shows the deck's own splits (`MANCOM.periods`:
+  December 2026 is Dec 1–9, 10–16, 17–23, 24–31), so the two read the same. Any other month is
+  shown in normal weeks, Monday to Sunday, the weeks of the Boosting & GP tab.
+- **As of.** The report stands on the last day of the month picked, or today if that is
+  sooner. The **As of** box picks an earlier day of the month, to see the report as it stood
+  then (the deck is as of the day before Mancom); **Latest** goes back.
 
 ## Mock layouts
 
@@ -1229,8 +1274,10 @@ js/
   render-plan.js        the plan tiles: brand distribution and monthly deliverables
   render-stats.js       the dashboard
   finance.js            the GP and boosting numbers (pure: rows in, numbers out)
-  finance-load.js       reads the five finance tables into plain rows
+  finance-load.js       reads the seven finance tables into plain rows
   render-finance.js     the Boosting & GP tab
+  mancom.js             the Mancom report's numbers (pure: rows in, numbers out)
+  render-mancom.js      the Mancom tab
   interactions.js       drag, the rail, the carousel
   main.js               boot and the render dispatcher
 data/                   the old CSV snapshots; no longer read by the page
@@ -1378,7 +1425,7 @@ That is intentional: the row stays visible so the gap gets noticed. Filter by `U
 list them all.
 
 **The page shows the wrong month** — it opens on the first month containing posts. Use the
-month arrows, or `Today`.
+month picker in the header, or `Today`.
 
 **The same post appears twice in a day** - it is a crosspost, going out on two platforms. Each
 copy is labelled `crosspost` in its header and names the other platform on hover, and each

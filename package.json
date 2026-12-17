@@ -1,6 +1,6 @@
 {
   "name": "fm-socmed-calendar",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "Social Media Calendar for FUNalo MAX and Solaire Online: reads and edits the Solaire Social Media Dashboard Base in Lark.",

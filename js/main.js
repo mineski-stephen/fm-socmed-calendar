@@ -13,6 +13,7 @@ import { loadPosts, buildFacets, monthsWithData, postFromRecord } from './data.j
 import { loadFollowers } from './followers.js';
 import { loadFinance } from './finance-load.js';
 import { renderFinance } from './render-finance.js';
+import { renderMancom } from './render-mancom.js';
 import { renderTable, tableGroupKeys } from './render-table.js';
 import * as auth from './lark/auth.js';
 import * as shared from './session.js';
@@ -29,7 +30,8 @@ import { applyTheme, setThemePref, watchSystemTheme } from './theme.js';
 import {
   syncShell, syncSyncLabel, renderFilterBar, renderStatus, renderAlert, toast,
   maybeShowMockNotice, closeMockNotice, mockNoticeOpen,
-  renderSession, toggleSessionMenu, sessionMenuOpen,
+  renderSession, toggleSessionMenu, sessionMenuOpen, syncMonthNav,
+  toggleSettings, settingsOpen,
 } from './render-shell.js';
 import { renderCalendar, resetCalendarCache } from './render-calendar.js';
 import {
@@ -96,6 +98,7 @@ function render(scope) {
   if (scope & SCOPE.FILTERS) { renderFilterBar(); renderAlert(); }
 
   if (scope & SCOPE.VIEW) {
+    syncMonthNav();
     if (state.view === 'calendar') {
       renderCalendar($('#view-calendar'));
     } else if (state.view === 'day') {
@@ -137,6 +140,9 @@ function render(scope) {
       // tables are read the first time it is drawn.
       if (state.finance.status === 'idle') ensureFinance();
       renderFinance($('#view-finance'));
+    } else if (state.view === 'mancom') {
+      if (state.finance.status === 'idle') ensureFinance();
+      renderMancom($('#view-mancom'));
     } else {
       renderStats($('#view-stats'));
     }
@@ -250,7 +256,7 @@ async function initialLoad() {
   render(SCOPE.ALL);
   hideLoader();
   if (state.status !== 'ready') return;
-  if (state.view === 'finance') ensureFinance();
+  if (usesFinance()) ensureFinance();
   tableNotice();
   // An edit or a new post that was open before a re-login comes back.
   restoreEditor();
@@ -269,6 +275,9 @@ function tableNotice() {
 
 /* ------------------------------ finance tab ------------------------------- */
 
+/** The tabs drawn from the finance tables: Boosting & GP and the Mancom report. */
+const usesFinance = (view = state.view) => view === 'finance' || view === 'mancom';
+
 /**
  * The finance tables are read the first time the Boosting & GP tab opens, not
  * at start-up: most visits are about the calendar, and they are five more
@@ -280,7 +289,7 @@ async function ensureFinance({ force = false } = {}) {
   if (f.status === 'ready' && !force) return;
   const had = !!f.rows;
   f.status = 'loading';
-  if (state.view === 'finance' && !had) scheduleRender(SCOPE.VIEW);
+  if (usesFinance() && !had) scheduleRender(SCOPE.VIEW);
   try {
     const r = await loadFinance();
     if (!auth.currentToken()) return;
@@ -289,13 +298,13 @@ async function ensureFinance({ force = false } = {}) {
       status: 'ready', rows: r.rows, ids: r.ids, problems: r.problems, failed: r.failed,
       fingerprint: r.fingerprint, loadedAt: Date.now(), message: '',
     });
-    if (state.view === 'finance' && (changed || !had)) scheduleRender(SCOPE.VIEW);
+    if (usesFinance() && (changed || !had)) scheduleRender(SCOPE.VIEW);
   } catch (err) {
     if (err?.deadToken || !auth.currentToken()) return;
     f.status = had ? 'ready' : 'error';
     f.message = describe(err);
     if (had && force) toast('Couldn\u2019t refresh the finance tables', describe(err), 'error');
-    if (state.view === 'finance') scheduleRender(SCOPE.VIEW);
+    if (usesFinance()) scheduleRender(SCOPE.VIEW);
   }
 }
 
@@ -328,7 +337,7 @@ async function refresh({ quiet = false, silent = false } = {}) {
 
   // The finance tables follow along once they have been read, and only when
   // someone is looking at them (or asked for a refresh).
-  if (state.finance.rows && (state.view === 'finance' || !quiet)) ensureFinance({ force: true });
+  if (state.finance.rows && (usesFinance() || !quiet)) ensureFinance({ force: true });
 
   try {
     const [{ posts, fingerprint, table }, followers] = await Promise.all([loadPosts(), loadFollowers()]);
@@ -559,7 +568,7 @@ const ACTIONS = {
     state.view = el.dataset.view;
     savePrefs();
     scheduleRender(SCOPE.ALL);
-    if (state.view === 'finance') ensureFinance();
+    if (usesFinance()) ensureFinance();
   },
 
   /* ------------------------------ Lark ------------------------------------ */
@@ -567,6 +576,7 @@ const ACTIONS = {
   login() { login(); },
   logout() { toggleSessionMenu(false); auth.logout(); },
   'session-menu'() { toggleSessionMenu(); },
+  'settings-menu'() { toggleSettings(); },
   'open-lark'(el) { openLark(el.dataset.table || 'posts', el.dataset.record || ''); },
   'reload-finance'() { ensureFinance({ force: true }); },
 
@@ -817,6 +827,22 @@ const ACTIONS = {
   'prev-month'() { setMonth(state.month.y, state.month.mo - 1); afterMonthChange(); },
   'next-month'() { setMonth(state.month.y, state.month.mo + 1); afterMonthChange(); },
 
+  // The Mancom tab's "As of" day; the Latest button (no value) goes back to
+  // the default, the month's end or today.
+  'mancom-asof'(el) {
+    const v = el.value || '';
+    state.mancomAsOf = /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+    scheduleRender(SCOPE.VIEW);
+  },
+
+  // The header's list of months.
+  'pick-month'(el) {
+    const m = /^(\d{4})-(\d{2})$/.exec(el.value || '');
+    if (!m) return;
+    setMonth(+m[1], +m[2] - 1);
+    afterMonthChange();
+  },
+
   today() {
     const t = todayKey();
     const p = partsFromKey(t);
@@ -1015,6 +1041,14 @@ function dayTitle(dateKey) {
 }
 
 function afterMonthChange() {
+  // The header's month picker is for every tab. A table showing every month
+  // goes back to showing one, so picking a month always shows that month.
+  if (state.view === 'table' && state.table.range === 'all') {
+    state.table.range = 'month';
+    state.table.closed.clear();
+    savePrefs();
+  }
+  state.mancomAsOf = null;
   ensureSelectedDay();
   resetDayViewCache();
   scheduleRender(SCOPE.VIEW | SCOPE.FILTERS);
@@ -1047,6 +1081,8 @@ document.addEventListener('error', (e) => {
 document.addEventListener('click', (e) => {
   // The session menu closes on any click outside it.
   if (sessionMenuOpen() && !e.target.closest('.session')) toggleSessionMenu(false);
+  // So does the settings menu, and when its Open in Lark link is used.
+  if (settingsOpen() && (!e.target.closest('.settings') || e.target.closest('#btn-lark'))) toggleSettings(false);
 
   // An open filter dropdown closes on any click outside itself.
   if (state.openFacet && !e.target.closest('.facet')) {
@@ -1089,6 +1125,11 @@ document.addEventListener('keydown', (e) => {
   if (editorOpen()) return;
 
   if (e.key === 'Escape' && sessionMenuOpen()) { toggleSessionMenu(false); return; }
+  if (e.key === 'Escape' && settingsOpen()) {
+    toggleSettings(false);
+    document.querySelector('[data-act="settings-menu"]')?.focus();
+    return;
+  }
 
   /*
    * The mock-up notice is on top of everything, including the spotlight, so it

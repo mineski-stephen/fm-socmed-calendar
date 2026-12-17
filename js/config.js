@@ -15,7 +15,7 @@
    version: bump it with every change and add an entry to CHANGELOG.md (newest
    first, same number). It is shown in the app bar.
    ------------------------------------------------------------------------- */
-export const APP = { name: 'Social Media Calendar', key: 'fmcal', version: '2.0.0' };
+export const APP = { name: 'Social Media Calendar', key: 'fmcal', version: '2.1.0' };
 
 export const SERVICES = {
   // The shared Lark proxy (ref/tech/lark-proxy): Cloudflare first, Render as the
@@ -60,6 +60,8 @@ export const TABLES = {
   ads: 'tblg7i2M2UEKTelv',         // Boosted Ads: one row per ad material (Meta Ads tracker)
   paid: 'tblnMUST8xyYz1lF',        // Paid Ad Lines: Adspark cost vs billed, per ad
   ledger: 'tblB85s5zSrfbgxL',      // GP Ledger: billings, costs and deductions, actual and forecast
+  contract: 'tbltL8CJf3wa3CRK',     // Contract Lines: the COC cost estimate, one row per line
+  health: 'tblzZVZ406qYxBAN',       // Account Health: flags, restrictions and suspensions, with dates
 };
 
 /* Theme, view and layout preferences (localStorage, one JSON object). */
@@ -453,4 +455,48 @@ export const PLAN = {
     'Awareness / Content Boosting',
     'Dedicated Production Team (1x/month photo & video shoot)',
   ],
+};
+
+/*
+ * The Mancom report (the Mancom tab): the management deck's pages, worked out
+ * from the Base. The plan and the budget are the Contract Lines table; this is
+ * only how the page reads the other tables against it.
+ */
+export const MANCOM = {
+  // The contract's four deliverable lines, and the formats that count towards
+  // each. A post tagged KOL/UGC counts as KOL whatever its format, once: one
+  // post is one deliverable, however many platforms it goes out on.
+  buckets: [
+    { key: 'Static',   label: 'Static',          types: ['static'] },
+    { key: 'Reel',     label: 'Reels / Motion',  types: ['reels', 'dynamic'] },
+    { key: 'Carousel', label: 'Carousel',        types: ['album'] },
+    { key: 'KOL',      label: 'KOL / UGC',       types: ['ugc'] },
+  ],
+  // Which section of the contract a brand's posts are charged to (its rates).
+  brandSection: {
+    'funalomax': 'FUNaloMAX & Studios',
+    'funalomax-studios': 'FUNaloMAX & Studios',
+    'solaire-online': 'Solaire Online',
+  },
+  // Which section each GP Ledger billing category is billed under: its ASF and
+  // discount rates split a month's billing back into cost, ASF and discount.
+  billingSection: {
+    'FUNaloMAX & Studios SMM': 'FUNaloMAX & Studios',
+    'Solaire Online SMM': 'Solaire Online',
+    'Documentation': 'Solaire Online',
+    'Paid ads': 'Paid ads & boosting',
+  },
+  // The Mancom deck's own date splits for a month's deliverables, so the
+  // dashboard shows the same periods as the deck: day ranges, in order,
+  // covering the whole month. (The deck's last December row reads "23-31";
+  // it starts on the 24th.)
+  periods: {
+    '2026-12': ['1-9', '10-16', '17-23', '24-31'],   // Mancom #2, Dec 10, 2026
+  },
+  // A month the deck doesn't split is cut into normal weeks: Monday to Sunday
+  // (1 is Monday), cut at the month's edges. These are the Boosting & GP
+  // tab's weeks.
+  weekStartsOn: 1,
+  // Ad review statuses that count as a flag on the account's record.
+  flaggedAds: ['Flagged', 'Pushed Through & Flagged', 'Rejected'],
 };

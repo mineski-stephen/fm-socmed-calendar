@@ -206,6 +206,59 @@ export function weeklyGP(ledger, today) {
   return { weeks: full, totals, decisions, skipped, current, lastFull };
 }
 
+const metrics = (t) => ({
+  billing: t.billing, cost: t.cost, interest: t.interest, deduction: t.deduction,
+  gp: t.billing - t.cost, gpPct: pct(t.billing - t.cost, t.billing),
+  afterInterest: t.billing - t.cost - t.interest, afterInterestPct: pct(t.billing - t.cost - t.interest, t.billing),
+  final: t.billing - t.cost - t.deduction, finalPct: pct(t.billing - t.cost - t.deduction, t.billing),
+});
+
+/**
+ * Month-by-month GP: the same rows weeklyGP counts, spread over their days the
+ * same way, added up per calendar month. Also where the project stands at the
+ * end of `asOf` (everything up to and including that day), which is what the
+ * Mancom report's "GP to date" is.
+ * @returns {{ months, asOf, decisions }}
+ */
+export function monthlyGP(ledger, today, asOf = today) {
+  const { chosen, decisions } = chooseLedger(ledger, today);
+  const blank = () => ({ billing: 0, cost: 0, interest: 0, deduction: 0 });
+  const byMonth = new Map();
+  const upTo = blank();
+  for (const r of chosen) {
+    const k = r.kind === 'Billing' ? 'billing' : r.kind === 'Cost' ? 'cost' : r.kind === 'Deduction' ? 'deduction' : '';
+    if (!k) continue;
+    const span = days(r.start, r.end);
+    const per = r.amount / span.length;
+    const interest = k === 'deduction' && isInterest(r);
+    for (const d of span) {
+      const m = d.slice(0, 7);
+      if (!byMonth.has(m)) byMonth.set(m, blank());
+      const t = byMonth.get(m);
+      t[k] += per;
+      if (interest) t.interest += per;
+      if (d <= asOf) { upTo[k] += per; if (interest) upTo.interest += per; }
+    }
+  }
+  const keys = [...byMonth.keys()].sort();
+  const months = [];
+  const cum = blank();
+  if (keys.length) {
+    for (let m = keys[0]; m <= keys[keys.length - 1]; m = addDays(monthEnd(m), 1).slice(0, 7)) {
+      const t = byMonth.get(m) || blank();
+      for (const k of Object.keys(cum)) cum[k] += t[k];
+      // Which basis the month's billing and cost came from (see chooseLedger).
+      const used = new Set(decisions.filter((d) => d.month === m && d.kind !== 'Deduction').map((d) => d.use));
+      months.push({
+        month: m, ...metrics(t), cum: metrics(cum),
+        status: monthEnd(m) < today ? 'past' : `${m}-01` <= today ? 'current' : 'future',
+        basis: used.size === 1 ? [...used][0] : used.size ? 'Mixed' : '',
+      });
+    }
+  }
+  return { months, asOf: metrics(upTo), decisions };
+}
+
 /* -------------------------------- boosting -------------------------------- */
 
 /**

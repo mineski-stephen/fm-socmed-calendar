@@ -29,7 +29,7 @@ import { describe } from '/js/lark/errors.js';
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const APP_TOKEN = BASE.app;
-const ORDER = ['posts', 'followers', 'campaigns', 'spend', 'ads', 'paid', 'ledger'];
+const ORDER = ['posts', 'followers', 'campaigns', 'spend', 'ads', 'paid', 'ledger', 'contract', 'health'];
 
 /* --------------------------------- log ------------------------------------ */
 
@@ -78,7 +78,7 @@ async function resolve() {
   return { list, tables: out };
 }
 
-const kindOf = (def) => (['number', 'money', 'count'].includes(def.type) ? 'number' : def.type);
+const kindOf = (def) => (['number', 'money', 'count', 'percent'].includes(def.type) ? 'number' : def.type);
 
 /** A seed value as a Lark cell, or undefined when it can't be written. */
 function toCell(def, value, liveOptions, warn) {
@@ -89,7 +89,7 @@ function toCell(def, value, liveOptions, warn) {
       if (ms === null) warn(`not a date: ${value}`);
       return ms ?? undefined;
     }
-    case 'number': case 'money': case 'count': {
+    case 'number': case 'money': case 'count': case 'percent': {
       const n = Number(value);
       return Number.isFinite(n) ? n : undefined;
     }

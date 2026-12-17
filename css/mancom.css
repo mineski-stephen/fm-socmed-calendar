@@ -1,0 +1,65 @@
+/* ============================================================================
+   mancom.css — the Mancom tab. Built on the Boosting & GP tab's cards, tiles
+   and tables (finance.css, stats.css); this adds the report's own tables.
+   ========================================================================== */
+
+#view-mancom {
+  --st-display: 32px;
+  --st-figure:  24px;
+  --st-title:   16px;
+  --st-body:    14px;
+  --st-meta:    12px;
+  --st-micro:   11px;
+}
+
+/* The report covers the whole project: the post filters don't apply. */
+:root[data-view="mancom"] .filterbar { display: none; }
+
+.mc-of { font-size: 15px; font-weight: 600; color: var(--text-dim); }
+
+/* The deck's tables: a label column, one column per deliverable line. */
+.mc-table td:first-child { text-align: left; white-space: nowrap; font-weight: 600; }
+.mc-table tr.mc-group td {
+  padding-top: 14px; font-size: 12px; font-weight: 700; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--text-dim); background: none;
+}
+.mc-table tr.mc-sub td:first-child { padding-left: 22px; font-weight: 500; color: var(--text-dim); }
+.mc-table tr.mc-total td { font-weight: 700; border-top: 2px solid var(--border); }
+.mc-table tr.mc-var td:first-child { color: var(--text); }
+.mc-table tr.mc-ahead td { color: var(--text-faint); }
+.mc-amounts { margin-top: 14px; }
+
+/* Below zero: more delivered (or consumed) than the plan. */
+.mc-over { color: var(--warn); font-weight: 700; }
+.mc-dim { color: var(--text-faint); }
+.mc-flag { color: var(--danger); font-weight: 600; }
+.mc-open { color: var(--warn); font-weight: 600; }
+.mc-wrap { white-space: normal; min-width: 180px; }
+
+.mc-pill {
+  display: inline-block; padding: 2px 8px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 600; white-space: nowrap;
+  color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent);
+}
+
+.mc-details { margin-top: 12px; }
+.mc-details summary {
+  cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent);
+  padding: 6px 0; list-style-position: inside;
+}
+.mc-details[open] summary { margin-bottom: 6px; }
+
+/* The month picked in the header, in the tables that cover several months. */
+.fin-row--picked td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* "As of": the day the report stands on. */
+.mc-asof {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12.5px; font-weight: 600; color: var(--text-dim);
+}
+.mc-asof input {
+  font: inherit; font-weight: 600; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 5px 8px;
+}
+.mc-asof input:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }

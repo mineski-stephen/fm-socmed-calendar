@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.1.0 (Dec 17, 2026)
+
+- **Mancom tab**: the Mancom deck's pages from the Base, for the month picked: account health
+  (Account Health table and the Boosted Ads review record), deliverables for the month and for
+  the contract, budget consumption, and gross profit month by month.
+- New Lark tables: **Contract Lines** (the COC cost estimate, 30 lines: the plan, the rates and
+  the budget) and **Account Health** (empty, for page flags and suspensions).
+- **Month picker in the header**, shared by every tab: arrows, a list of months, Today. The
+  month buttons on the Calendar, Day view and Table are gone. On Boosting & GP it marks the
+  month's weeks; on a Table showing every month, picking a month shows that month.
+- The month's deliverables use the deck's own date splits where it has them (December 2026:
+  Dec 1–9, 10–16, 17–23, 24–31) and Monday-to-Sunday weeks for other months.
+- **As of** on the Mancom tab: see the report as it stood on an earlier day of the month.
+- **Settings** (a gear in the header) now holds Open in Lark, Simple / Layout and the theme,
+  so the header has room for the month picker.
+- Budget consumption is worked out from the GP Ledger's actual billing. The deck's figure
+  (11,362,562.92) adds ASF and takes off the discount twice; billed Sep to Nov is
+  10,595,403.38 (26.78% of the budget, 38.58% without the paid media).
+- Tests for the Mancom numbers and the monthly GP (20 tests).
+
 ## 2.0.0 (Dec 15, 2026)
 
 The calendar now runs on the Solaire Social Media Dashboard Base in Lark, and edits it.

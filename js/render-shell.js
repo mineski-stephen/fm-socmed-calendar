@@ -7,8 +7,8 @@ import { APP, PLATFORM_ORDER, TYPE_ORDER, STATUS_ORDER } from './config.js';
 import { describe } from './lark/errors.js';
 import { msLeft, endsAt, leftLabel, LOW_AT_MS } from './lark/auth.js';
 import { escapeHtml, orderedEntries } from './utils.js';
-import { sinceLabel, todayKey } from './dates.js';
-import { state, hasActiveFilters, FILTER_FIELDS } from './state.js';
+import { sinceLabel, todayKey, monthLabel } from './dates.js';
+import { state, hasActiveFilters, FILTER_FIELDS, monthKeyOfState } from './state.js';
 import { getFiltered, getOverdue, getUpcoming, countPosts } from './selectors.js';
 import { brandMeta, platformMeta, typeMeta, statusMeta } from './data.js';
 
@@ -42,6 +42,44 @@ export function syncShell() {
     el.hidden = (el.id !== `view-${state.view}`) || state.status !== 'ready';
   });
   $id('filterbar').hidden = state.status !== 'ready';
+  syncMonthNav();
+}
+
+/* ------------------------------ month picker ------------------------------ */
+
+const nextMonth = (m) => {
+  let y = +m.slice(0, 4), mo = +m.slice(5, 7) + 1;
+  if (mo > 12) { mo = 1; y += 1; }
+  return `${y}-${String(mo).padStart(2, '0')}`;
+};
+const labelOf = (m) => monthLabel(+m.slice(0, 4), +m.slice(5, 7) - 1);
+
+/**
+ * The header's month: its label, and the list behind it of every month from
+ * the first post (or the contract's first month) to the last, today's month
+ * and the one on show included.
+ */
+export function syncMonthNav() {
+  const label = $id('month-label');
+  const sel = $id('month-select');
+  if (!label || !sel || !state.month) return;
+  const cur = monthKeyOfState();
+  label.textContent = labelOf(cur);
+
+  let lo = cur, hi = cur;
+  const take = (m) => { if (m) { if (m < lo) lo = m; if (m > hi) hi = m; } };
+  take(todayKey().slice(0, 7));
+  for (const p of state.posts || []) take(p.dateKey?.slice(0, 7));
+  for (const l of state.finance?.rows?.contract || []) { take(l.from?.slice(0, 7)); take(l.to?.slice(0, 7)); }
+  const all = [];
+  for (let m = lo; m <= hi && all.length < 120; m = nextMonth(m)) all.push(m);
+
+  const sig = `${lo}|${hi}`;
+  if (sel.dataset.sig !== sig) {
+    sel.innerHTML = all.map((m) => `<option value="${m}">${escapeHtml(labelOf(m))}</option>`).join('');
+    sel.dataset.sig = sig;
+  }
+  sel.value = cur;
 }
 
 export function syncSyncLabel() {
@@ -433,6 +471,19 @@ function loginHTML() {
       <p class="login__fine">You\u2019ll stay logged in for about 2 hours. One login covers every Mineski
          tool in this browser, and closing the tab doesn\u2019t log you out.</p>
     </div>`;
+}
+
+/* ------------------------------ settings menu ----------------------------- */
+
+// The gear in the header: Open in Lark, Simple / Layout and the theme. Its
+// markup is in index.html; this only opens and closes it.
+let settingsIsOpen = false;
+export const settingsOpen = () => settingsIsOpen;
+export function toggleSettings(open = !settingsIsOpen) {
+  settingsIsOpen = open;
+  const menu = $id('settings-menu');
+  if (menu) menu.hidden = !open;
+  document.querySelector('[data-act="settings-menu"]')?.setAttribute('aria-expanded', String(open));
 }
 
 /* ------------------------------ session pill ------------------------------ */

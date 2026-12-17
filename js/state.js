@@ -5,7 +5,7 @@
 import { STORAGE_KEY } from './config.js';
 import { todayKey, partsFromKey } from './dates.js';
 
-export const VIEWS = ['calendar', 'day', 'table', 'stats', 'finance'];
+export const VIEWS = ['calendar', 'day', 'table', 'stats', 'finance', 'mancom'];
 
 /* The Table view's choices. */
 export const TABLE_GROUPS = ['none', 'month', 'week', 'day', 'brand', 'platform', 'type', 'status', 'owner'];
@@ -32,6 +32,7 @@ export const state = {
 
   /* The Boosting & GP tab: read from Lark the first time the tab is opened. */
   finance: { status: 'idle', rows: null, ids: {}, problems: [], failed: [], fingerprint: '', loadedAt: 0, message: '' },
+  mancomAsOf: null,           // the Mancom tab's "As of" day, when someone picked one ('YYYY-MM-DD')
 
   posts: [],
   facets: null,

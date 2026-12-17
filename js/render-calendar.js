@@ -91,11 +91,6 @@ export function renderCalendar(container) {
       <div class="viewhead__title">${escapeHtml(monthLabel(y, mo))}
         <small>${byDay.size} day${byDay.size === 1 ? '' : 's'} with posts this month</small>
       </div>
-      <div class="viewhead__nav">
-        <button class="btn btn--sq" data-act="prev-month" aria-label="Previous month">\u2039</button>
-        <button class="btn" data-act="today">Today</button>
-        <button class="btn btn--sq" data-act="next-month" aria-label="Next month">\u203a</button>
-      </div>
     </div>`;
 
   // Rebuild the shell only when the month changes.

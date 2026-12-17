@@ -7,6 +7,9 @@
  *     the even spread per day, GP / final GP to date, boosting totals.
  *   - js/editor.js: how Lark cells become form values and back (times, dates,
  *     selects), and that a blank is never written as a value.
+ *   - js/mancom.js and monthlyGP: the Mancom report (reporting weeks, the
+ *     contract plan and budget, deliverables, budget consumption, account
+ *     health, GP by month).
  */
 import assert from 'node:assert/strict';
 
@@ -186,6 +189,160 @@ await test('same(): order of a multi-select and line endings don’t count as ch
 await test('every form field has a group, and the required ones are Posting Date and Brand', () => {
   for (const f of E.FORM) assert.ok(f.group, `${f.name} has no group`);
   assert.deepEqual(E.FORM.filter((f) => f.required).map((f) => f.name).sort(), ['Brand', 'Posting Date']);
+});
+
+const M = await import('../js/mancom.js');
+
+console.log('mancom.js');
+
+await test('reportWeeks: the deck’s own splits (Dec 2026 = 1-9, 10-16, 17-23, 24-31), else Monday to Sunday', () => {
+  const span = (m, o) => M.reportWeeks(m, o).map((w) => `${+w.start.slice(8)}-${+w.end.slice(8)}`);
+  assert.deepEqual(span('2026-12'), ['1-9', '10-16', '17-23', '24-31']);
+  assert.deepEqual(span('2026-11'), ['1-1', '2-8', '9-15', '16-22', '23-29', '30-30']);
+  assert.deepEqual(span('2027-02'), ['1-7', '8-14', '15-21', '22-28']);
+  // Splits that leave a gap are not used: the month falls back to normal weeks.
+  assert.deepEqual(span('2026-12', { periods: { '2026-12': ['1-9', '12-31'] } }), ['1-6', '7-13', '14-20', '21-27', '28-31']);
+  for (const m of ['2026-09', '2026-10', '2026-12', '2027-01', '2027-02']) {
+    const w = M.reportWeeks(m);
+    assert.equal(w[0].start, `${m}-01`, `${m} starts on the 1st`);
+    assert.equal(w[w.length - 1].end, F.monthEnd(m), `${m} ends on its last day`);
+    for (let i = 1; i < w.length; i++) assert.equal(w[i].start, F.addDays(w[i - 1].end, 1), `${m} has no gaps`);
+  }
+});
+
+await test('asOfDay: the end of the month picked, or today if sooner', () => {
+  assert.equal(M.asOfDay('2026-11', '2026-12-17'), '2026-11-30');
+  assert.equal(M.asOfDay('2026-12', '2026-12-17'), '2026-12-17');
+  assert.equal(M.asOfDay('2027-01', '2026-12-17'), '2026-12-17');
+});
+
+// A made-up contract: Static and Reel lines from September, a KOL line from
+// October, a paid media line, and a line with no rate (left out).
+const line = (o) => ({ asf: 0.125, discount: 0.05, paidMedia: false, from: '2026-09-01', to: '2026-11-01', ...o });
+const LINES = [
+  line({ line: 'A static', section: 'FUNaloMAX & Studios', deliverable: 'Static', qty: 2, freq: 3, rate: 100 }),
+  line({ line: 'B reels', section: 'Solaire Online', deliverable: 'Reel', qty: 1, freq: 3, rate: 300 }),
+  line({ line: 'A KOL', section: 'FUNaloMAX & Studios', deliverable: 'KOL', qty: 1, freq: 2, rate: 200, from: '2026-10-01', to: '2026-11-30' }),
+  line({ line: 'Paid media', section: 'Paid ads & boosting', deliverable: null, qty: 1, freq: 1, rate: 1000, discount: 0.025, paidMedia: true, from: null, to: null }),
+  line({ line: 'No rate', section: 'Solaire Online', deliverable: 'Carousel', qty: 1, freq: 3, rate: null }),
+];
+
+await test('contract: the monthly plan, the budget with and without paid media', () => {
+  const c = M.contract(LINES);
+  assert.deepEqual(c.months, ['2026-09', '2026-10', '2026-11']);
+  assert.deepEqual(c.plan.get('2026-09'), { Static: 2, Reel: 1, Carousel: 0, KOL: 0 });
+  assert.deepEqual(c.plan.get('2026-11'), { Static: 2, Reel: 1, Carousel: 0, KOL: 1 });
+  assert.deepEqual(c.total, { Static: 6, Reel: 3, Carousel: 0, KOL: 2 });
+  assert.deepEqual(c.budgeted, { Static: 600, Reel: 900, Carousel: 0, KOL: 400 });
+  assert.equal(c.unitRate.Carousel, null);
+  assert.equal(c.skipped, 1);
+  near(c.budget.cost, 2900, 1e-9, 'cost');
+  near(c.budget.asf, 362.5, 1e-9, 'ASF');
+  near(c.budget.discount, 120, 1e-9, 'discount');
+  near(c.budget.total, 3142.5, 1e-9, 'total');
+  near(c.budgetNoMedia.total, 2042.5, 1e-9, 'total without paid media');
+});
+
+await test('deliverables: posted posts by line, variance, consumed amount, the month week by week', () => {
+  const post = (dateKey, typeKey, statusKey = 'posted', brandKey = 'funalomax') => ({ dateKey, typeKey, statusKey, brandKey });
+  const posts = [
+    post('2026-09-03', 'static'), post('2026-09-10', 'static'),
+    post('2026-09-12', 'reels', 'posted', 'solaire-online'),
+    post('2026-09-15', 'story'),                                   // not a deliverable
+    post('2026-10-01', 'static'), post('2026-10-02', 'static'), post('2026-10-03', 'static'),
+    post('2026-10-09', 'ugc', 'posted', 'solaire-online'),         // KOL, whatever its format
+    post('2026-11-05', 'static'), post('2026-11-12', 'dynamic'),   // dynamic counts as Reel
+    post('2026-11-20', 'static', 'scheduled'),                     // planned, not posted yet
+  ];
+  const d = M.deliverables(posts, M.contract(LINES), '2026-11', '2026-11-15');
+  assert.deepEqual(d.months.map((m) => m.actual), [
+    { Static: 2, Reel: 1, Carousel: 0, KOL: 0 },
+    { Static: 3, Reel: 0, Carousel: 0, KOL: 1 },
+    { Static: 1, Reel: 1, Carousel: 0, KOL: 0 },
+  ]);
+  assert.deepEqual(d.months[1].variance, { Static: -1, Reel: 1, Carousel: 0, KOL: 0 });
+  assert.deepEqual(d.delivered, { Static: 6, Reel: 2, Carousel: 0, KOL: 1 });
+  assert.deepEqual(d.varianceContract, { Static: 0, Reel: 1, Carousel: 0, KOL: 1 });
+  assert.deepEqual(d.varianceToDate, { Static: 0, Reel: 1, Carousel: 0, KOL: 1 });
+  // Each post at its line's rate; a brand with no line of its own uses the average rate.
+  assert.deepEqual(d.consumed, { Static: 600, Reel: 600, Carousel: 0, KOL: 200 });
+  near(d.amounts.pct, 1400 / 1900 * 100, 1e-9, '% consumed');
+  assert.equal(d.other, 1);
+  const f = d.ftm;
+  assert.deepEqual(f.weeks.map((w) => w.actual.Static + w.actual.Reel), [0, 1, 1, 0, 0, 0]);
+  assert.deepEqual(f.actual, { Static: 1, Reel: 1, Carousel: 0, KOL: 0 });
+  assert.deepEqual(f.notYet, { Static: 1, Reel: 0, Carousel: 0, KOL: 0 });
+  assert.deepEqual(f.variance, { Static: 1, Reel: 0, Carousel: 0, KOL: 1 });
+  assert.equal(f.pct.Static, 50);
+  assert.equal(f.pct.Carousel, null);
+});
+
+await test('consumption: actual billing split back by section rates, up to the as-of month', () => {
+  const bill = (category, start, amount, basis = 'Actual') => ({ kind: 'Billing', category, start, end: start, amount, basis });
+  const ledger = [
+    bill('FUNaloMAX & Studios SMM', '2026-09-01', 1075),   // cost 1,000 + 12.5% ASF - 5% discount
+    bill('Paid ads', '2026-10-01', 1100),                  // cost 1,000 + 12.5% ASF - 2.5% discount
+    bill('Mystery', '2026-10-01', 50),                     // no section: counted, not split
+    bill('FUNaloMAX & Studios SMM', '2026-11-01', 999, 'Forecast'),
+    bill('Solaire Online SMM', '2026-12-01', 500),         // after the as-of month
+    { kind: 'Cost', category: 'Talent', start: '2026-09-01', end: '2026-09-30', amount: 400, basis: 'Actual' },
+  ];
+  const b = M.consumption(M.contract(LINES), ledger, '2026-11-15');
+  assert.deepEqual(b.months.map((m) => m.month), ['2026-09', '2026-10']);
+  near(b.months[0].cost, 1000, 1e-9, 'Sep cost');
+  near(b.months[0].asf, 125, 1e-9, 'Sep ASF');
+  near(b.months[0].discount, 50, 1e-9, 'Sep discount');
+  near(b.used.total, 2225, 1e-9, 'billed');
+  near(b.used.unsplit, 50, 1e-9, 'unsplit');
+  near(b.remaining, 3142.5 - 2225, 1e-9, 'remaining');
+  near(b.pctNoMedia, 2225 / 2042.5 * 100, 1e-9, '% without paid media');
+  assert.deepEqual(b.next, { month: '2026-11', forecast: 999 });
+  const sec = Object.fromEntries(b.sections.map((x) => [x.section, x]));
+  near(sec['FUNaloMAX & Studios'].budget, 1000 * 1.075, 1e-9, 'section budget');
+  near(sec['Paid ads & boosting'].pct, 100, 1e-9, 'paid media used');
+  assert.equal(sec['Solaire Online'].billed, 0);
+});
+
+await test('health: ad review by month, flagged ads newest first, the account log up to as-of', () => {
+  const ads = [
+    { material: 'A', start: '2026-10-05', status: 'Rejected', appeal: 'Rejected' },
+    { material: 'B', start: '2026-10-07', status: 'Pushed Through & Flagged', appeal: 'Completed' },
+    { material: 'C', start: '2026-11-02', status: 'Completed', appeal: '' },
+    { material: 'D', start: '2026-12-20', status: 'Flagged', appeal: '' },        // after as-of
+  ];
+  const events = [
+    { date: '2026-10-01', event: 'Flagged', resolved: '2026-10-03' },
+    { date: '2026-11-10', event: 'Restricted', resolved: '' },
+    { date: '2026-12-05', event: 'Suspended', resolved: '' },                    // after as-of
+    { date: '', event: 'Other', resolved: '' },                                  // no date
+  ];
+  const h = M.health(ads, events, '2026-11-30');
+  assert.deepEqual(h.months.map((m) => [m.month, m.ads, m.pushed, m.rejected, m.appealLost, m.appealWon]),
+    [['2026-10', 2, 1, 1, 1, 1], ['2026-11', 1, 0, 0, 0, 0]]);
+  assert.deepEqual(h.flagged.map((a) => a.material), ['B', 'A']);
+  assert.deepEqual(h.log.map((e) => e.date), ['2026-11-10', '2026-10-01']);
+  assert.equal(h.open, 1);
+  assert.equal(h.undated, 1);
+});
+
+await test('monthlyGP: GP by month, the basis used, and GP to an as-of day', () => {
+  const ledger = [
+    row('Billing', 'Retainer', '2026-11-01', '2026-11-30', 3000, 'Actual'),
+    row('Cost', 'Talent', '2026-11-01', '2026-11-30', 1200, 'Actual'),
+    row('Deduction', 'Allowance', '2026-11-01', '2026-11-30', 300, 'Actual'),
+    row('Billing', 'Retainer', '2026-12-01', '2026-12-31', 3100, 'Forecast'),
+    row('Cost', 'Talent', '2026-12-01', '2026-12-31', 1240, 'Forecast'),
+  ];
+  const g = F.monthlyGP(ledger, '2026-12-16', '2026-11-30');
+  assert.deepEqual(g.months.map((m) => [m.month, m.status, m.basis]), [['2026-11', 'past', 'Actual'], ['2026-12', 'current', 'Forecast']]);
+  const [nov, dec] = g.months;
+  near(nov.gpPct, 60, 1e-9, 'Nov GP %');
+  near(nov.finalPct, 50, 1e-9, 'Nov final GP %');
+  near(dec.cum.billing, 6100, 1e-9, 'billing to the end of Dec');
+  near(g.asOf.billing, 3000, 1e-9, 'billing as of Nov 30');
+  near(g.asOf.finalPct, 50, 1e-9, 'final GP % as of Nov 30');
+  const mid = F.monthlyGP(ledger, '2026-12-16', '2026-12-16');
+  near(mid.asOf.billing, 3000 + 3100 * 16 / 31, 1e-6, 'billing as of Dec 16');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -359,11 +359,6 @@ export function renderDayView(container) {
         <span class="railnav__pos" data-railpos></span>
         <button class="btn btn--sq" data-act="next-day" aria-label="Next day">\u203a</button>
       </div>
-      <div class="viewhead__nav">
-        <button class="btn" data-act="prev-month">\u2039 Prev month</button>
-        <button class="btn" data-act="today">Today</button>
-        <button class="btn" data-act="next-month">Next month \u203a</button>
-      </div>
     </div>`;
 
   const strips = keys.map((key) => {

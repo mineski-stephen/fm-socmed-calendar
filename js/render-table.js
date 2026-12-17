@@ -260,16 +260,13 @@ export function renderTable(container) {
   const groups = grouped(posts);
   const late = posts.filter(isOverdue).length;
 
-  // Header: the month (with its arrows) or "Every month".
+  // Header: the month picked in the app bar, or "Every month".
   const { y, mo } = state.month;
   container.querySelector('[data-thead]').innerHTML = `<div class="viewhead">
       <div class="viewhead__title">${monthly ? escapeHtml(monthLabel(y, mo)) : 'Every month'}
         <small>${posts.length} post${posts.length === 1 ? '' : 's'}${late ? ` · ${late} late` : ''}${terms.length ? ` matching “${escapeHtml(t.q.trim())}”` : ''}</small>
       </div>
       <div class="viewhead__nav">
-        ${monthly ? `<button class="btn btn--sq" data-act="prev-month" aria-label="Previous month">‹</button>
-        <button class="btn" data-act="today">Today</button>
-        <button class="btn btn--sq" data-act="next-month" aria-label="Next month">›</button>` : ''}
         <button class="btn btn--primary" data-act="new-post"${monthly && y === Number(todayKey().slice(0, 4)) && mo === Number(todayKey().slice(5, 7)) - 1 ? ` data-key="${todayKey()}"` : ''}>New post</button>
       </div>
     </div>`;

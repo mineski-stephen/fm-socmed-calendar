@@ -9,8 +9,9 @@
      - the setup tool (tools/lark-setup), which creates what is missing and
        never deletes anything.
 
-   Column types: text, number, count, money, date, select, multi, checkbox.
-   `money` and `count` are numbers with a display format in Lark.
+   Column types: text, number, count, money, percent, date, select, multi,
+   checkbox. `money`, `count` and `percent` are numbers with a display format
+   in Lark; a percent is stored as a fraction (12.5% is 0.125).
    ========================================================================== */
 
 import { BASE, TABLES } from '../config.js';
@@ -19,6 +20,11 @@ export const BRANDS = ['FUNaloMAX', 'FUNaloMAX Studios', 'Solaire Online'];
 export const PLATFORMS = ['Facebook', 'Instagram', 'TikTok', 'YouTube', 'X', 'LinkedIn'];
 export const POST_TYPES = ['Static Post', 'Reels/Shorts', 'Dynamic/Moving', 'Album/Carousels', 'KOL/UGC Shares', 'Story'];
 export const STATUSES = ['Needs Action', 'For Revision', 'For Client Approval', 'Approved', 'Scheduled', 'Posted', 'Rescheduled'];
+// The three sections of the contract's cost estimate (the COC sheet).
+export const SECTIONS = ['FUNaloMAX & Studios', 'Solaire Online', 'Paid ads & boosting'];
+// The four deliverable lines of the contract, as the Mancom report counts them.
+export const DELIVERABLES = ['Static', 'Reel', 'Carousel', 'KOL'];
+export const HEALTH_EVENTS = ['Flagged', 'Restricted', 'Suspended', 'Appeal filed', 'Appeal won', 'Appeal lost', 'Restored', 'Other'];
 
 const f = (type, extra = {}) => ({ type, ...extra });
 
@@ -185,6 +191,56 @@ export const SPECS = {
     required: ['Kind', 'Start', 'Amount', 'Basis'],
     key: ['Item', 'Kind', 'Basis', 'Start'],
   },
+
+  // The contract's cost estimate, one row per line of the COC sheet. The
+  // deliverable lines are the monthly plan the Mancom report measures posts
+  // against; every line is the budget it measures billing against. A change
+  // of plan from some month on is the old line ended (To) and a new line
+  // started (From), so the months before keep the plan they had.
+  contract: {
+    title: 'Contract Lines',
+    id: TABLES.contract || '',
+    primary: 'Line',
+    fields: {
+      'Line': f('text'),
+      'Section': f('select', { options: SECTIONS }),
+      'Deliverable': f('select', { options: DELIVERABLES }),
+      'Qty': f('number'),
+      'Freq': f('number'),
+      'UOM': f('text'),
+      'Rate': f('money'),
+      'ASF %': f('percent'),
+      'Discount %': f('percent'),
+      'Paid Media': f('checkbox'),
+      'From': f('date'),
+      'To': f('date'),
+      'Notes': f('text'),
+      'COC Row': f('number'),
+    },
+    required: ['Line', 'Qty', 'Freq', 'Rate'],
+    key: ['COC Row'],
+  },
+
+  // Flags, restrictions and suspensions of the brands' accounts, with dates:
+  // what the Mancom report's Account Health page asks for. Ad-level reviews
+  // stay in Boosted Ads; this is for the pages and accounts themselves.
+  health: {
+    title: 'Account Health',
+    id: TABLES.health || '',
+    primary: 'Summary',
+    fields: {
+      'Summary': f('text'),
+      'Date': f('date'),
+      'Page': f('select', { options: BRANDS }),
+      'Platform': f('select', { options: PLATFORMS }),
+      'Event': f('select', { options: HEALTH_EVENTS, open: true }),
+      'Resolved': f('date'),
+      'Link': f('text'),
+      'Notes': f('text'),
+    },
+    required: ['Date', 'Event'],
+    key: ['Date', 'Summary'],
+  },
 };
 
 export const BASE_APP = BASE.app;
@@ -194,7 +250,7 @@ export const columnsOf = (spec) => Object.keys(spec.fields);
 
 /** Lark's type number for each spec type. */
 export const LARK_TYPE = {
-  text: 1, number: 2, count: 2, money: 2, select: 3, multi: 4, date: 5, checkbox: 7,
+  text: 1, number: 2, count: 2, money: 2, percent: 2, select: 3, multi: 4, date: 5, checkbox: 7,
 };
 
 /**
@@ -218,6 +274,11 @@ export function fieldDefinitions(name, def) {
       ];
     case 'number':
       return [{ field_name: name, type, property: { formatter: '0' } }];
+    case 'percent':
+      return [
+        { field_name: name, type, property: { formatter: '0.00%' } },
+        { field_name: name, type, property: { formatter: '0.00' } },
+      ];
     case 'date':
       return [
         { field_name: name, type, property: { date_formatter: 'yyyy/MM/dd', auto_fill: false } },

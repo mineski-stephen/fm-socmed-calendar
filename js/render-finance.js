@@ -8,7 +8,7 @@
    ========================================================================== */
 
 import { escapeHtml } from './utils.js';
-import { state } from './state.js';
+import { state, monthKeyOfState } from './state.js';
 import { todayKey } from './dates.js';
 import { svgWrap, donut, legend } from './charts.js';
 import { weeklyGP, boosting, isoWeek, weekSpan } from './finance.js';
@@ -200,8 +200,10 @@ const kpi = (label, value, sub = '', tone = '') =>
      ${sub ? `<div class="fkpi__sub">${sub}</div>` : ''}
    </div>`;
 
-function weekTable(weeks) {
-  const rows = weeks.map((w) => `<tr class="fin-row--${w.status}">
+function weekTable(weeks, month = '') {
+  // The weeks of the month picked in the header are marked.
+  const picked = (w) => month && (w.monday.slice(0, 7) === month || w.sunday.slice(0, 7) === month);
+  const rows = weeks.map((w) => `<tr class="fin-row--${w.status}${picked(w) ? ' fin-row--picked' : ''}">
       <td class="fin-l"><b>${escapeHtml(w.label)}</b>${w.status === 'current' ? ' <span class="fin-tag">this week</span>' : ''}</td>
       <td class="fin-l">${escapeHtml(w.span)}${w.year !== weeks[0].year ? ` ${w.year}` : ''}</td>
       <td>${money(w.billing)}</td>
@@ -348,7 +350,7 @@ export function renderFinance(container) {
     card('Billing and cost per week', 'What each week brings in and what it costs, from the ledger rows that count for its month.',
       weekBarsChart(model.weeks), { wide: true }),
     card('Week by week', `Project total: billing ${money(t.billing)}, cost ${money(t.cost)}, deductions ${money(t.deduction)}.`,
-      weekTable(model.weeks), { wide: true, tail: larkBtn('ledger') }),
+      weekTable(model.weeks, monthKeyOfState()), { wide: true, tail: larkBtn('ledger') }),
   ];
 
   const b = boost.totals;
@@ -386,3 +388,6 @@ export function renderFinance(container) {
       ${card('How these numbers are worked out', '', rulesHTML(model), { wide: true })}
     </div>`;
 }
+
+// Shared with the Mancom tab (js/render-mancom.js), so both read the same.
+export { card, kpi, larkBtn, money, money2, num, pctTxt, monthName, AD_HUES };
